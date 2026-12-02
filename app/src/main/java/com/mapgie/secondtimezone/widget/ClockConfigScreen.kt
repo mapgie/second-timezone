@@ -345,8 +345,9 @@ private fun ZonePicker(
                         Column(Modifier.weight(1f)) {
                             Text(zone.city, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "${zone.region} · ${zone.offsetLabel} · " +
-                                    relativeOffsetLabel(ZoneId.of(zone.id), here, now),
+                                listOf(zone.region, zone.offsetLabel, relativeOffsetLabel(ZoneId.of(zone.id), here, now))
+                                    .filter { it.isNotEmpty() && it != zone.city }
+                                    .joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

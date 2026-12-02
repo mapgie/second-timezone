@@ -78,12 +78,15 @@ fun relativeOffsetLabel(zone: ZoneId, local: ZoneId, at: Instant): String {
     return "$amount $dir"
 }
 
-/** All place zones, sorted west to east by their offset at [at], then by city. */
+/** Offered alongside the places: a clock on plain UTC, with no daylight saving. */
+const val UTC_ZONE_ID = "UTC"
+
+/** All place zones plus UTC, sorted west to east by their offset at [at], then by city. */
 fun zoneCatalog(
     at: Instant,
     ids: Collection<String> = ZoneId.getAvailableZoneIds(),
 ): List<ZoneChoice> = ids.asSequence()
-    .filter(::isPlaceZone)
+    .filter { isPlaceZone(it) || it == UTC_ZONE_ID }
     .map { id ->
         ZoneChoice(
             id = id,

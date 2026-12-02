@@ -26,6 +26,19 @@ class TimeZonesTest {
     }
 
     @Test
+    fun `plain UTC is offered and found by searching utc`() {
+        val utc = catalog.single { it.id == "UTC" }
+        assertEquals("UTC", utc.city)
+        assertEquals("", utc.region)
+        assertTrue(searchZones(catalog, "utc").any { it.id == "UTC" })
+    }
+
+    @Test
+    fun `a UTC clock is a valid stored timezone`() {
+        assertEquals("UTC", ClockConfig.decode(ClockConfig(zoneId = "UTC").encode())?.displayLabel)
+    }
+
+    @Test
     fun `city names drop the region and underscores`() {
         assertEquals("Buenos Aires", cityName("America/Argentina/Buenos_Aires"))
         assertEquals("America / Argentina", regionName("America/Argentina/Buenos_Aires"))
