@@ -1,0 +1,20 @@
+name: Build & Release APK
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "**/*.kt"
+      - "**/*.xml"
+      - "**/*.gradle.kts"
+      - "gradle/libs.versions.toml"
+      - "gradle/wrapper/**"
+      - "gradle.properties"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    uses: mapgie/android-Actions/.github/workflows/android-build-release.yml@babf57d2f16a57796b284d433c37fa4a43accd90
+    with:
+      app-name: SecondTimezone
+      create-release: ${{ github.event_name == 'workflow_dispatch' }}

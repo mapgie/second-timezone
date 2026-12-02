@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Clock widget with a second hand. ClockRemoteViews explains why there are two layouts. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="6dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- centerInside, like AnalogClock: both only ever shrink to fit, so the
+             background stays the same size as the dial at every widget size. -->
+        <ImageView
+            android:id="@+id/clock_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/clock_bg_circle"
+            android:tint="@color/clock_preview_face" />
+
+        <AnalogClock
+            android:id="@+id/clock"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:dial="@drawable/clock_dial_classic"
+            android:dialTint="@color/clock_preview_marks"
+            android:hand_hour="@drawable/clock_hour_classic"
+            android:hand_hourTint="@color/clock_preview_hands"
+            android:hand_minute="@drawable/clock_minute_classic"
+            android:hand_minuteTint="@color/clock_preview_hands"
+            android:hand_second="@drawable/clock_second_classic"
+            android:hand_secondTint="@color/clock_preview_seconds" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/label_row"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_label_pill"
+        android:backgroundTint="@color/clock_preview_face"
+        android:gravity="center_vertical"
+        android:importantForAccessibility="no"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="2dp">
+
+        <TextView
+            android:id="@+id/label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:maxWidth="160dp"
+            android:text="@string/widget_placeholder_label"
+            android:textColor="@color/clock_preview_marks"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/label_separator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/widget_label_separator"
+            android:textColor="@color/clock_preview_marks"
+            android:textSize="13sp" />
+
+        <!-- The weekday in the clock's own timezone, so "tomorrow" is visible at a glance. -->
+        <TextClock
+            android:id="@+id/weekday"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="EEE"
+            android:format24Hour="EEE"
+            android:textColor="@color/clock_preview_marks"
+            android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

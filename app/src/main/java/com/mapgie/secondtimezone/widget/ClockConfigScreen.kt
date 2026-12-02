@@ -1,0 +1,553 @@
+package com.mapgie.secondtimezone.widget
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.mapgie.secondtimezone.data.model.ClockConfig
+import com.mapgie.secondtimezone.data.model.ClockFace
+import com.mapgie.secondtimezone.data.model.ClockPalette
+import com.mapgie.secondtimezone.data.model.DialShape
+import com.mapgie.secondtimezone.data.model.ZoneChoice
+import com.mapgie.secondtimezone.data.model.cityName
+import com.mapgie.secondtimezone.data.model.contrastRatio
+import com.mapgie.secondtimezone.data.model.deviceZone
+import com.mapgie.secondtimezone.data.model.formatUtcOffset
+import com.mapgie.secondtimezone.data.model.opacityPercent
+import com.mapgie.secondtimezone.data.model.regionName
+import com.mapgie.secondtimezone.data.model.relativeOffsetLabel
+import com.mapgie.secondtimezone.data.model.searchZones
+import com.mapgie.secondtimezone.data.model.withOpacity
+import com.mapgie.secondtimezone.ui.components.ClockPreview
+import com.mapgie.secondtimezone.ui.screens.settings.SwitchRow
+import com.mapgie.secondtimezone.ui.theme.ColorPickerDialog
+import java.time.Instant
+import java.time.ZoneId
+
+/** Which colour the picker dialog is editing. */
+private enum class ColorSlot(val label: String) {
+    FACE("Background"),
+    MARKS("Markings and label"),
+    HANDS("Hands"),
+    SECONDS("Second hand"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClockConfigScreen(
+    viewModel: ClockConfigViewModel,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    val config by viewModel.config.collectAsState()
+    val isNew by viewModel.isNew.collectAsState()
+    val zones by viewModel.zones.collectAsState()
+    var pickingZone by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = pickingZone) { pickingZone = false }
+
+    val current = config
+    if (current == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+
+    if (pickingZone) {
+        ZonePicker(
+            zones = zones,
+            selectedId = current.zoneId,
+            onPick = { id ->
+                viewModel.update { it.copy(zoneId = id) }
+                pickingZone = false
+            },
+            onBack = { pickingZone = false },
+        )
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (isNew) "New clock" else "Edit clock") },
+                navigationIcon = {
+                    IconButton(onClick = onCancel) {
+                        Icon(Icons.Filled.Close, contentDescription = "Cancel")
+                    }
+                },
+                actions = { TextButton(onClick = onSave) { Text("Save") } },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+        ) {
+            ClockPreview(
+                config = current,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(vertical = 16.dp)
+                    .width(200.dp),
+            )
+
+            SectionHeader("Timezone")
+            ZoneRow(zoneId = current.zoneId, onClick = { pickingZone = true })
+
+            SectionHeader("Label")
+            OutlinedTextField(
+                value = current.label,
+                onValueChange = { text -> viewModel.update { it.copy(label = text.take(40)) } },
+                singleLine = true,
+                placeholder = { Text(cityName(current.zoneId)) },
+                supportingText = { Text("Leave blank to use the city name") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                SwitchRow(
+                    label = "Show label",
+                    supportingText = "The name and weekday under the clock",
+                    checked = current.showLabel,
+                    onCheckedChange = { on -> viewModel.update { it.copy(showLabel = on) } },
+                )
+            }
+
+            SectionHeader("Face")
+            FacePicker(current, onPick = { face -> viewModel.update { it.copy(face = face) } })
+
+            SectionHeader("Background")
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DialShape.entries.forEach { shape ->
+                    val selected = current.shape == shape
+                    FilterChip(
+                        selected = selected,
+                        onClick = { viewModel.update { it.copy(shape = shape) } },
+                        label = { Text(shape.label) },
+                        leadingIcon = if (selected) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        } else null,
+                    )
+                }
+            }
+            if (current.shape != DialShape.NONE) {
+                OpacitySlider(
+                    percent = opacityPercent(current.faceColor),
+                    onChange = { p -> viewModel.update { it.copy(faceColor = withOpacity(it.faceColor, p)) } },
+                )
+            }
+
+            SectionHeader("Colours")
+            PalettePicker(
+                selected = current.matchingPalette,
+                onPick = { palette ->
+                    viewModel.update {
+                        // Keep the chosen background opacity across presets.
+                        val keep = opacityPercent(it.faceColor)
+                        it.withPalette(palette).let { c -> c.copy(faceColor = withOpacity(c.faceColor, keep)) }
+                    }
+                },
+            )
+            ContrastHint(current)
+            ColorSlots(current, onChange = { slot, argb ->
+                viewModel.update {
+                    when (slot) {
+                        ColorSlot.FACE -> it.copy(faceColor = withOpacity(argb, opacityPercent(it.faceColor)))
+                        ColorSlot.MARKS -> it.copy(markColor = argb)
+                        ColorSlot.HANDS -> it.copy(handColor = argb)
+                        ColorSlot.SECONDS -> it.copy(secondColor = argb)
+                    }
+                }
+            })
+
+            SectionHeader("Second hand")
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                SwitchRow(
+                    label = "Show second hand",
+                    supportingText = "Ticks once a second",
+                    checked = current.showSeconds,
+                    onCheckedChange = { on -> viewModel.update { it.copy(showSeconds = on) } },
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = onSave,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(48.dp),
+            ) {
+                Text(if (isNew) "Add clock" else "Save changes")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun ZoneRow(zoneId: String, onClick: () -> Unit) {
+    val now = remember { Instant.now() }
+    val zone = remember(zoneId) { ZoneId.of(zoneId) }
+    val offset = formatUtcOffset(zone.rules.getOffset(now).totalSeconds)
+    val relative = relativeOffsetLabel(zone, deviceZone(), now)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { role = Role.Button }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(cityName(zoneId), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                listOf(regionName(zoneId), offset, relative).filter { it.isNotEmpty() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.Filled.ChevronRight, contentDescription = "Change timezone")
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ZonePicker(
+    zones: List<ZoneChoice>,
+    selectedId: String,
+    onPick: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val results = remember(zones, query) { searchZones(zones, query) }
+    val now = remember { Instant.now() }
+    val here = remember { deviceZone() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Choose a timezone") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(Modifier.padding(innerPadding).fillMaxSize()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                placeholder = { Text("City, region, or offset like +5:30") },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Text(
+                text = if (results.isEmpty() && zones.isNotEmpty()) "No timezones match" else "${results.size} timezones",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(results, key = { it.id }) { zone ->
+                    val selected = zone.id == selectedId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { role = Role.RadioButton; this.selected = selected }
+                            .clickable { onPick(zone.id) }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(zone.city, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "${zone.region} · ${zone.offsetLabel} · " +
+                                    relativeOffsetLabel(ZoneId.of(zone.id), here, now),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (selected) {
+                            Icon(Icons.Filled.Check, contentDescription = "Selected")
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        ClockFace.entries.forEach { face ->
+            val selected = config.face == face
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(4.dp)
+                    .border(
+                        BorderStroke(
+                            if (selected) 2.dp else 1.dp,
+                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        RoundedCornerShape(12.dp),
+                    )
+                    .semantics { role = Role.RadioButton; this.selected = selected }
+                    .clickable { onPick(face) }
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ClockPreview(
+                    config = config.copy(face = face),
+                    showLabelRow = false,
+                    modifier = Modifier.size(64.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    if (selected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    }
+                    Text(face.label, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PalettePicker(selected: ClockPalette?, onPick: (ClockPalette) -> Unit) {
+    LazyRow(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items(ClockPalette.entries) { palette ->
+            val isSelected = palette == selected
+            Column(
+                modifier = Modifier
+                    .width(64.dp)
+                    .semantics { role = Role.RadioButton; this.selected = isSelected }
+                    .clickable { onPick(palette) }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .border(
+                            BorderStroke(
+                                if (isSelected) 3.dp else 1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            CircleShape,
+                        )
+                        .padding(3.dp)
+                        .background(Color(palette.face), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = Color(palette.hands),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    } else {
+                        Box(Modifier.size(10.dp).background(Color(palette.seconds), CircleShape))
+                    }
+                }
+                Text(
+                    palette.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpacitySlider(percent: Int, onChange: (Int) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("Opacity: $percent%", style = MaterialTheme.typography.bodyMedium)
+        Slider(
+            value = percent.toFloat(),
+            onValueChange = { onChange(it.toInt()) },
+            valueRange = 0f..100f,
+            steps = 19,
+            modifier = Modifier.semantics { stateDescription = "$percent percent" },
+        )
+    }
+}
+
+@Composable
+private fun ContrastHint(config: ClockConfig) {
+    if (!config.handsHardToSee) return
+    val ratio = contrastRatio(config.handColor, config.faceColor)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "The hands may be hard to see on this background (contrast %.1f to 1). ".format(ratio) +
+                    "A lighter or darker hand colour will read better at a glance.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ColorSlots(config: ClockConfig, onChange: (ColorSlot, Int) -> Unit) {
+    var editing by remember { mutableStateOf<ColorSlot?>(null) }
+
+    val slots = ColorSlot.entries.filter { slot ->
+        when (slot) {
+            ColorSlot.FACE -> config.shape != DialShape.NONE
+            ColorSlot.SECONDS -> config.showSeconds
+            else -> true
+        }
+    }
+    slots.forEach { slot ->
+        val argb = slot.valueIn(config)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { role = Role.Button }
+                .clickable { editing = slot }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(slot.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                "#%06X".format(argb and 0xFFFFFF),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .padding(2.dp)
+                    .background(Color(argb or 0xFF000000.toInt()), CircleShape)
+                    .semantics { contentDescription = "${slot.label} colour" },
+            )
+        }
+    }
+
+    editing?.let { slot ->
+        ColorPickerDialog(
+            label = slot.label,
+            currentArgb = slot.valueIn(config) or 0xFF000000.toInt(),
+            onDismiss = { editing = null },
+            onConfirm = { argb ->
+                onChange(slot, argb or 0xFF000000.toInt())
+                editing = null
+            },
+        )
+    }
+}
+
+private fun ColorSlot.valueIn(config: ClockConfig): Int = when (this) {
+    ColorSlot.FACE -> config.faceColor
+    ColorSlot.MARKS -> config.markColor
+    ColorSlot.HANDS -> config.handColor
+    ColorSlot.SECONDS -> config.secondColor
+}
