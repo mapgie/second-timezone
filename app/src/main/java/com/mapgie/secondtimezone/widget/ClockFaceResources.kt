@@ -31,6 +31,10 @@ val ClockFace.drawables: FaceDrawables
             R.drawable.clock_dial_numerals, R.drawable.clock_hour_numerals,
             R.drawable.clock_minute_numerals, R.drawable.clock_second_numerals,
         )
+        ClockFace.CHRONOGRAPH -> FaceDrawables(
+            R.drawable.clock_dial_chronograph, R.drawable.clock_hour_chronograph,
+            R.drawable.clock_minute_chronograph, R.drawable.clock_second_chronograph,
+        )
     }
 
 /** Background drawable for a shape, or null when the dial has none. */

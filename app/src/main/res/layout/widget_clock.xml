@@ -35,6 +35,28 @@
             android:hand_hourTint="@color/clock_preview_hands"
             android:hand_minute="@drawable/clock_minute_classic"
             android:hand_minuteTint="@color/clock_preview_hands" />
+        <!-- Day of the month in the clock's timezone, for faces with a date window.
+             ClockRemoteViews shows it and places it on the 3 o'clock radius per size. -->
+        <TextClock
+            android:id="@+id/date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/clock_date_window"
+            android:fontFamily="sans-serif-medium"
+            android:format12Hour="d"
+            android:format24Hour="d"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:minEms="2"
+            android:paddingStart="2dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="2dp"
+            android:paddingBottom="1dp"
+            android:textColor="@color/clock_preview_marks"
+            android:textSize="10sp"
+            android:visibility="gone" />
     </FrameLayout>
 
     <LinearLayout

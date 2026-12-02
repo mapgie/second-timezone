@@ -32,6 +32,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mapgie.secondtimezone.data.model.ClockConfig
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.mapgie.secondtimezone.data.model.DateWindow
+import com.mapgie.secondtimezone.data.model.WIDGET_PADDING_DP
+import com.mapgie.secondtimezone.data.model.dateWindowFor
 import com.mapgie.secondtimezone.widget.background
 import com.mapgie.secondtimezone.widget.drawables
 import java.time.ZonedDateTime
@@ -55,47 +67,59 @@ fun ClockPreview(
         },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AndroidView(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            factory = { context ->
-                FrameLayout(context).apply {
-                    addView(
-                        ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE },
-                        FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
+            contentAlignment = Alignment.Center,
+        ) {
+            val clockSize = maxWidth
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context ->
+                    FrameLayout(context).apply {
+                        addView(
+                            ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE },
+                            FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
+                        )
+                        addView(AnalogClock(context), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                    }
+                },
+                update = { frame ->
+                    val bg = frame.getChildAt(0) as ImageView
+                    val clock = frame.getChildAt(1) as AnalogClock
+                    val ctx = frame.context
+                    val face = config.face.drawables
+
+                    val shape = config.shape.background
+                    if (shape != null) {
+                        bg.visibility = View.VISIBLE
+                        bg.setImageResource(shape)
+                        bg.imageTintList = ColorStateList.valueOf(config.faceColor)
+                    } else {
+                        bg.visibility = View.GONE
+                    }
+
+                    clock.setDial(Icon.createWithResource(ctx, face.dial))
+                    clock.setHourHand(Icon.createWithResource(ctx, face.hour))
+                    clock.setMinuteHand(Icon.createWithResource(ctx, face.minute))
+                    clock.setSecondHand(
+                        if (config.showSeconds) Icon.createWithResource(ctx, face.second) else null
                     )
-                    addView(AnalogClock(context), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-                }
-            },
-            update = { frame ->
-                val bg = frame.getChildAt(0) as ImageView
-                val clock = frame.getChildAt(1) as AnalogClock
-                val ctx = frame.context
-                val face = config.face.drawables
-
-                val shape = config.shape.background
-                if (shape != null) {
-                    bg.visibility = View.VISIBLE
-                    bg.setImageResource(shape)
-                    bg.imageTintList = ColorStateList.valueOf(config.faceColor)
-                } else {
-                    bg.visibility = View.GONE
-                }
-
-                clock.setDial(Icon.createWithResource(ctx, face.dial))
-                clock.setHourHand(Icon.createWithResource(ctx, face.hour))
-                clock.setMinuteHand(Icon.createWithResource(ctx, face.minute))
-                clock.setSecondHand(
-                    if (config.showSeconds) Icon.createWithResource(ctx, face.second) else null
-                )
-                clock.dialTintList = ColorStateList.valueOf(config.markColor)
-                clock.hourHandTintList = ColorStateList.valueOf(config.handColor)
-                clock.minuteHandTintList = ColorStateList.valueOf(config.handColor)
-                clock.secondHandTintList = ColorStateList.valueOf(config.secondColor)
-                clock.timeZone = config.zoneId
-            },
-        )
+                    clock.dialTintList = ColorStateList.valueOf(config.markColor)
+                    clock.hourHandTintList = ColorStateList.valueOf(config.handColor)
+                    clock.minuteHandTintList = ColorStateList.valueOf(config.handColor)
+                    clock.secondHandTintList = ColorStateList.valueOf(config.secondColor)
+                    clock.timeZone = config.zoneId
+                },
+            )
+            if (config.face.hasDateWindow) {
+                // Same geometry as the widget: a square clock area of this size, no label inside it.
+                val pad = 2 * WIDGET_PADDING_DP
+                dateWindowFor(clockSize.value + pad, clockSize.value + pad, showLabel = false, fontScale = 1f)
+                    ?.let { DateWindowPreview(config, it) }
+            }
+        }
 
         if (showLabelRow && config.showLabel) {
             val pill = if (config.shape.background != null) Color(config.faceColor) else Color.Transparent
@@ -121,4 +145,25 @@ fun ClockPreview(
             }
         }
     }
+}
+
+@Composable
+private fun DateWindowPreview(config: ClockConfig, window: DateWindow) {
+    val day = remember(config.zoneId) {
+        runCatching { ZonedDateTime.now(java.time.ZoneId.of(config.zoneId)).dayOfMonth.toString() }
+            .getOrDefault("")
+    }
+    val textSize = with(LocalDensity.current) { window.textDp.dp.toSp() }
+    Text(
+        text = day,
+        color = Color(config.markColor),
+        fontSize = textSize,
+        fontWeight = FontWeight.Medium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .offset(x = window.offsetDp.dp)
+            .border(1.dp, Color(config.markColor), RoundedCornerShape(2.dp))
+            .widthIn(min = (window.textDp * 1.4f).dp)
+            .padding(horizontal = 2.dp, vertical = 1.dp),
+    )
 }

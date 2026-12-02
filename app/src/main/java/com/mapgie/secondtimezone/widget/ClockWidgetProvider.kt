@@ -26,6 +26,16 @@ class ClockWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    /** Resized: the date window is placed per size, so rebuild. */
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: android.os.Bundle,
+    ) {
+        onUpdate(context, manager, intArrayOf(appWidgetId))
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val pending = goAsync()
         val app = context.applicationContext as SecondTimezoneApplication
@@ -54,7 +64,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
         suspend fun render(context: Context, manager: AppWidgetManager, store: ClockWidgetStore, id: Int) {
             val config = store.get(id)
             val views = if (config != null) {
-                ClockRemoteViews.build(context, id, config)
+                ClockRemoteViews.build(context, id, config, manager.getAppWidgetOptions(id))
             } else {
                 ClockRemoteViews.unconfigured(context, id)
             }

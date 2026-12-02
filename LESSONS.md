@@ -166,3 +166,6 @@ When `updateAppWidget` gets RemoteViews with the layout id the host already show
 
 **An exported configure activity must check the widget id is yours**
 The APPWIDGET_CONFIGURE activity has to be exported so the launcher can start it, which means any app can start it with any id. Check `AppWidgetManager.getAppWidgetInfo(id)?.provider` is your provider before reading or writing anything, and call `setResult(RESULT_CANCELED)` first thing so backing out of first-time setup removes the half-placed widget.
+
+**To lay a live view over a widget's AnalogClock, build one RemoteViews per size**
+RemoteViews has no aspect-ratio or percentage layout, and the dial is a square as big as the clock area's shorter side, so a date window on the 3 o'clock radius needs a margin computed from the widget's size. On API 31+ pass `RemoteViews(Map<SizeF, RemoteViews>)` built from `OPTION_APPWIDGET_SIZES` (fall back to min/max width and height), set the offset with `setViewLayoutMargin(..., MARGIN_LEFT, dp, COMPLEX_UNIT_DIP)`, and rebuild in `onAppWidgetOptionsChanged`. Keep the arithmetic in a pure function next to the layout constants it mirrors (`DateWindow.kt`), and use MARGIN_LEFT, not START: 3 o'clock is on the right in every language.

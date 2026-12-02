@@ -1,14 +1,20 @@
 package com.mapgie.secondtimezone.widget
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Icon
+import android.os.Bundle
+import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.mapgie.secondtimezone.R
 import com.mapgie.secondtimezone.data.model.ClockConfig
+import com.mapgie.secondtimezone.data.model.DateWindow
+import com.mapgie.secondtimezone.data.model.dateWindowFor
 import com.mapgie.secondtimezone.data.model.cityName
 
 /**
@@ -21,7 +27,43 @@ import com.mapgie.secondtimezone.data.model.cityName
  */
 object ClockRemoteViews {
 
-    fun build(context: Context, appWidgetId: Int, config: ClockConfig): RemoteViews {
+    /**
+     * The widget's views. For a face with a date window the result maps each size the
+     * launcher may show the widget at to its own views, so the date lands on the 3 o'clock
+     * radius at every size; the launcher picks the closest one itself.
+     */
+    fun build(context: Context, appWidgetId: Int, config: ClockConfig, options: Bundle?): RemoteViews {
+        if (!config.face.hasDateWindow) return buildSized(context, appWidgetId, config, null)
+
+        val fontScale = context.resources.configuration.fontScale
+        val sizes = widgetSizes(options)
+        if (sizes.size == 1) {
+            val s = sizes.first()
+            return buildSized(context, appWidgetId, config, dateWindowFor(s.width, s.height, config.showLabel, fontScale))
+        }
+        return RemoteViews(
+            sizes.associateWith { s ->
+                buildSized(context, appWidgetId, config, dateWindowFor(s.width, s.height, config.showLabel, fontScale))
+            }
+        )
+    }
+
+    /** Sizes (dp) the launcher reports for this widget, newest API first. */
+    private fun widgetSizes(options: Bundle?): List<SizeF> {
+        @Suppress("DEPRECATION")
+        val reported = options?.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+        if (!reported.isNullOrEmpty()) return reported.distinct().take(MAX_SIZES)
+
+        // Older launchers: portrait is narrowest by tallest, landscape widest by shortest.
+        val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+        val maxW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH) ?: 0
+        val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) ?: 0
+        val maxH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+        if (minW <= 0 || maxH <= 0) return listOf(SizeF(DEFAULT_SIZE_DP, DEFAULT_SIZE_DP))
+        return listOf(SizeF(minW.toFloat(), maxH.toFloat()), SizeF(maxW.toFloat(), minH.toFloat())).distinct()
+    }
+
+    private fun buildSized(context: Context, appWidgetId: Int, config: ClockConfig, date: DateWindow?): RemoteViews {
         // A separate layout for the second hand: the launcher re-applies an update to the
         // existing view when the layout id is unchanged, so a hand set once would linger
         // after the toggle is turned off. A different layout forces a fresh inflate.
@@ -40,6 +82,19 @@ object ClockRemoteViews {
             views.setColorStateList(R.id.clock, "setSecondHandTintList", tint(config.secondColor))
         }
         views.setString(R.id.clock, "setTimeZone", config.zoneId)
+
+        if (date != null) {
+            views.setViewVisibility(R.id.date, View.VISIBLE)
+            views.setString(R.id.date, "setTimeZone", config.zoneId)
+            views.setTextColor(R.id.date, config.markColor)
+            views.setColorStateList(R.id.date, "setBackgroundTintList", tint(config.markColor))
+            views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, date.textDp)
+            // Centred on the dial, then pushed right along the 3 o'clock radius.
+            // MARGIN_LEFT, not START: 3 o'clock is on the right in every language.
+            views.setViewLayoutMargin(R.id.date, RemoteViews.MARGIN_LEFT, date.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
+        } else {
+            views.setViewVisibility(R.id.date, View.GONE)
+        }
 
         val background = config.shape.background
         if (background != null) {
@@ -86,4 +141,8 @@ object ClockRemoteViews {
         )
 
     private fun tint(argb: Int) = ColorStateList.valueOf(argb)
+
+    // RemoteViews accepts at most 16 sizes in one mapping.
+    private const val MAX_SIZES = 16
+    private const val DEFAULT_SIZE_DP = 110f
 }

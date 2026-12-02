@@ -4,7 +4,7 @@ An Android home screen widget: an analogue clock for any timezone, with your cho
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Four faces:** Minimal, Classic, Bold, Numerals. Circle, rounded square or no background, with adjustable opacity.
+- **Five faces:** Minimal, Classic, Bold, Numerals, and Chronograph with a live date window. Circle, rounded square or no background, with adjustable opacity.
 - **Colours:** seven presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
 - **Optional second hand**, per widget.
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
@@ -21,6 +21,7 @@ Requires Android 12 (API 31) or later.
 | Per-widget settings screen | `widget/ClockConfigActivity.kt`, `ClockConfigScreen.kt`, `ClockConfigViewModel.kt` |
 | Per-widget storage (DataStore) | `widget/ClockWidgetStore.kt` |
 | Settings model, presets, contrast | `data/model/ClockConfig.kt` |
+| Date window placement per widget size | `data/model/DateWindow.kt` |
 | Timezone list, search, offset wording | `data/model/TimeZones.kt` |
 | Clocks list on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
 | Live preview (same AnalogClock as the widget) | `ui/components/ClockPreview.kt` |

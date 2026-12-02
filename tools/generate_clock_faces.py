@@ -205,11 +205,44 @@ def face_numerals():
     return dial, hour, minute, second
 
 
+def face_chronograph():
+    """Sports-chronograph dial: quarter-second track, baton indices, and an empty
+    3 o'clock where the widget puts a live date window (widget/ClockRemoteViews.kt)."""
+    dial = stroke(circle_d(C, C, 92), 0.6)
+    # Quarter-second track: 240 divisions, longer every second, none on the hours.
+    for i in range(240):
+        if i % 20 == 0:
+            continue
+        if i % 4 == 0:
+            dial += stroke(radial_line(85, 91, i * 1.5), 0.9, "butt")
+        else:
+            dial += stroke(radial_line(88.5, 91, i * 1.5), 0.4, "butt")
+    for h in range(12):
+        if h == 0:
+            for dx in (-3.2, 3.2):
+                dial += stroke(f"M{f(C + dx)},{f(C - 64)}L{f(C + dx)},{f(C - 84)}", 3.4, "butt")
+        elif h == 3:
+            # The date window sits here; a short index keeps the hour readable.
+            dial += stroke(radial_line(80, 84, 90), 3.4, "butt")
+        else:
+            dial += stroke(radial_line(66, 84, h * 30), 3.4, "butt")
+    hour = bar_hand(48, 5.6, tail=8)
+    minute = bar_hand(80, 3.8, tail=10) + fill(circle_d(C, C, 4.6))
+    # Long, fine seconds hand reaching the track, with a counterweight.
+    second = (
+        stroke(f"M{f(C)},{f(C + 24)}L{f(C)},{f(C - 90)}", 0.9, "butt")
+        + fill(circle_d(C, C + 20, 3.4))
+        + fill(circle_d(C, C, 2.6))
+    )
+    return dial, hour, minute, second
+
+
 FACES = {
     "minimal": face_minimal,
     "classic": face_classic,
     "bold": face_bold,
     "numerals": face_numerals,
+    "chronograph": face_chronograph,
 }
 
 
