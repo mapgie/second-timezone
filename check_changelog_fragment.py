@@ -83,10 +83,12 @@ def validate(path):
 
 def main():
     base_ref = sys.argv[1] if len(sys.argv) > 1 else "origin/main"
-    changed_paths = {path for _, path in changed_files(base_ref)}
     added = added_fragment_files(base_ref)
     has_fragment = bool(added)
-    is_release_edit = "CHANGELOG.md" in changed_paths and "app/build.gradle.kts" in changed_paths
+    # Only a change to files that already exist counts as a release edit. A PR that
+    # creates them (the first PR into an empty repository) is not a release.
+    modified_paths = {path for status, path in changed_files(base_ref) if status.startswith("M")}
+    is_release_edit = "CHANGELOG.md" in modified_paths and "app/build.gradle.kts" in modified_paths
 
     if touches_app_code(base_ref):
         if is_release_edit and has_fragment:
