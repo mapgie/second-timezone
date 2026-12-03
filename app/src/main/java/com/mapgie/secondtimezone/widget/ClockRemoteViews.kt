@@ -36,6 +36,7 @@ import com.mapgie.secondtimezone.data.model.digitalLayoutFor
 import com.mapgie.secondtimezone.data.model.digitalPatterns
 import com.mapgie.secondtimezone.data.model.ghostColor
 import com.mapgie.secondtimezone.data.model.segmentGhost
+import com.mapgie.secondtimezone.data.model.shownAt
 import java.util.Locale
 
 /**
@@ -53,10 +54,14 @@ object ClockRemoteViews {
      * radius, the sub-dial towards 6, the label towards 12, the digits filling the
      * background) needs the widget's size, so the result maps each size the launcher may
      * show the widget at to its own views; the launcher picks the closest one itself.
+     *
+     * A clock that fades to its night colours is built in the colours of the moment
+     * ([shownAt]); WidgetRefresh rebuilds it at each step of the fade.
      */
-    fun build(context: Context, appWidgetId: Int, config: ClockConfig, options: Bundle?): RemoteViews {
+    fun build(context: Context, appWidgetId: Int, stored: ClockConfig, options: Bundle?): RemoteViews {
         val fontScale = context.resources.configuration.fontScale
         val now = Instant.now()
+        val config = stored.shownAt(now)
         if (config.face.isDigital) {
             val twelveHour = config.hourFormat.isTwelveHour(DateFormat.is24HourFormat(context))
             return perSize(options) { s ->
@@ -188,7 +193,7 @@ object ClockRemoteViews {
         views.setViewLayoutHeight(R.id.subdial_icon, sub.iconDp, TypedValue.COMPLEX_UNIT_DIP)
 
         val look = indicatorLook(config, now)
-        views.setImageViewResource(R.id.subdial_bg, if (look.filled) R.drawable.indicator_disc else R.drawable.indicator_ring)
+        views.setImageViewResource(R.id.subdial_bg, R.drawable.indicator_ring)
         views.setColorStateList(R.id.subdial_bg, "setImageTintList", tint(look.background))
         if (look.text != null) {
             views.setViewVisibility(R.id.subdial_icon, View.GONE)
@@ -330,9 +335,6 @@ object ClockRemoteViews {
             views.setViewLayoutHeight(iconId, size, TypedValue.COMPLEX_UNIT_DIP)
             views.setImageViewResource(iconId, look.icon)
             views.setColorStateList(iconId, "setImageTintList", tint(look.foreground))
-            // The disc behind the icon only shows for day and night colours.
-            val disc = if (look.filled) look.background else Color.TRANSPARENT
-            views.setColorStateList(iconId, "setBackgroundTintList", tint(disc))
         }
     }
 

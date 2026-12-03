@@ -31,6 +31,16 @@ data class ClockConfig(
     val indicator: DayNightIndicator = DayNightIndicator.NONE,
     /** Digital face only: the typeface and arrangement of the digits. */
     val digitalStyle: DigitalStyle = DigitalStyle.CLEAN,
+    /**
+     * The face fades to the night colours at dusk and back at dawn (see [shownAt]). The
+     * colours above are then the day's.
+     */
+    val fadeToNight: Boolean = false,
+    /** Night background. Its opacity is not used: the day's applies at night too. */
+    val nightFaceColor: Int = ClockPalette.MIDNIGHT.face,
+    val nightMarkColor: Int = ClockPalette.MIDNIGHT.marks,
+    val nightHandColor: Int = ClockPalette.MIDNIGHT.hands,
+    val nightSecondColor: Int = ClockPalette.MIDNIGHT.seconds,
 ) {
     /** The text under the clock: the custom label, or the city if none was typed. */
     val displayLabel: String
@@ -59,11 +69,28 @@ data class ClockConfig(
         secondColor = palette.seconds,
     )
 
-    /** The preset these colours exactly match, or null if they were picked by hand. */
+    fun withNightPalette(palette: ClockPalette): ClockConfig = copy(
+        nightFaceColor   = palette.face,
+        nightMarkColor   = palette.marks,
+        nightHandColor   = palette.hands,
+        nightSecondColor = palette.seconds,
+    )
+
+    /**
+     * The preset these colours exactly match, or null if they were picked by hand. The
+     * background's opacity is a separate setting, so it does not count.
+     */
     val matchingPalette: ClockPalette?
         get() = ClockPalette.entries.firstOrNull {
-            it.face == faceColor && it.marks == markColor &&
+            it.face == (faceColor or OPAQUE) && it.marks == markColor &&
                 it.hands == handColor && it.seconds == secondColor
+        }
+
+    /** The preset the night colours exactly match, or null if they were picked by hand. */
+    val matchingNightPalette: ClockPalette?
+        get() = ClockPalette.entries.firstOrNull {
+            it.face == (nightFaceColor or OPAQUE) && it.marks == nightMarkColor &&
+                it.hands == nightHandColor && it.seconds == nightSecondColor
         }
 
     /**
@@ -72,6 +99,13 @@ data class ClockConfig(
      */
     val handsHardToSee: Boolean
         get() = shape != DialShape.NONE && contrastRatio(handColor, faceColor) < 3.0
+
+    /**
+     * The day and night backgrounds are close in lightness, so the fade is a change of hue
+     * alone, which not everyone can see (red-green colour blindness is about 1 in 12 men).
+     */
+    val dayAndNightAlike: Boolean
+        get() = contrastRatio(faceColor, nightFaceColor) < ALIKE_BELOW
 
     /** Encodes to a single string for storage. [decode] reads it back. */
     fun encode(): String = listOf(
@@ -92,11 +126,24 @@ data class ClockConfig(
         "date" to date.id,
         "indicator" to indicator.id,
         "digitalStyle" to digitalStyle.id,
+        "fadeToNight" to fadeToNight.toString(),
+        "nightFaceColor" to nightFaceColor.toString(),
+        "nightMarkColor" to nightMarkColor.toString(),
+        "nightHandColor" to nightHandColor.toString(),
+        "nightSecondColor" to nightSecondColor.toString(),
     ).joinToString(SEPARATOR) { (k, v) -> "$k=${escape(v)}" }
 
     companion object {
         private const val SEPARATOR = "\n"
         private const val LEGACY_DAY_DATE_FACE = "daydate"
+        private const val OPAQUE = 0xFF000000.toInt()
+        private const val ALIKE_BELOW = 2.0
+
+        /**
+         * "Day and night colours" was a sub-dial with a sun or moon on a pale or dark disc.
+         * It became the fade; the sun and moon stay so the clock still shows which it is.
+         */
+        private const val LEGACY_TWO_TONE = "twotone"
 
         /**
          * Reads a stored config. Missing or unreadable fields fall back to defaults, so
@@ -116,6 +163,7 @@ data class ClockConfig(
             // it is now Classic with the day and date.
             val storedFace = map["face"]
             val face = if (storedFace == LEGACY_DAY_DATE_FACE) ClockFace.CLASSIC else ClockFace.fromId(storedFace) ?: d.face
+            val storedIndicator = map["indicator"]
             val legacyDate = when {
                 storedFace == LEGACY_DAY_DATE_FACE -> DateDisplay.DAY_DATE
                 face == ClockFace.CHRONOGRAPH -> DateDisplay.DATE
@@ -137,8 +185,14 @@ data class ClockConfig(
                 showSeconds = map["showSeconds"]?.toBooleanStrictOrNull() ?: d.showSeconds,
                 hourFormat  = HourFormat.fromId(map["hourFormat"]) ?: d.hourFormat,
                 date        = map["date"]?.let { DateDisplay.fromId(it) } ?: legacyDate,
-                indicator   = DayNightIndicator.fromId(map["indicator"]) ?: d.indicator,
+                indicator   = if (storedIndicator == LEGACY_TWO_TONE) DayNightIndicator.SUN_MOON
+                              else DayNightIndicator.fromId(storedIndicator) ?: d.indicator,
                 digitalStyle = DigitalStyle.fromId(map["digitalStyle"]) ?: d.digitalStyle,
+                fadeToNight = map["fadeToNight"]?.toBooleanStrictOrNull() ?: (storedIndicator == LEGACY_TWO_TONE),
+                nightFaceColor   = map["nightFaceColor"]?.toIntOrNull() ?: d.nightFaceColor,
+                nightMarkColor   = map["nightMarkColor"]?.toIntOrNull() ?: d.nightMarkColor,
+                nightHandColor   = map["nightHandColor"]?.toIntOrNull() ?: d.nightHandColor,
+                nightSecondColor = map["nightSecondColor"]?.toIntOrNull() ?: d.nightSecondColor,
             )
         }
 
@@ -215,15 +269,17 @@ enum class DateDisplay(val id: String, val label: String) {
     }
 }
 
-/** How the clock shows whether it is day or night there (see [isDaytime]). */
+/**
+ * A mark beside the date or on a small dial: whether it is day or night there (see
+ * [isDaytime]), or the time difference. The fade to night colours is a separate setting.
+ */
 enum class DayNightIndicator(val id: String, val label: String) {
     NONE("none", "Off"),
     SUN_MOON("sunmoon", "Sun and moon"),
-    TWO_TONE("twotone", "Day and night colours"),
     OFFSET("offset", "Time difference");
 
     /** Changes at 6:00 and 18:00 there. */
-    val followsDaylight: Boolean get() = this == SUN_MOON || this == TWO_TONE
+    val followsDaylight: Boolean get() = this == SUN_MOON
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }

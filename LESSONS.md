@@ -78,6 +78,9 @@ Removing chip, text-field, or button borders entirely loses the affordance that 
 **Section labels and values need different visual tiers — colour is the cheapest separator**
 When a form has section labels ("Flow", "Symptoms") and entered values ("Medium", "2 hours"), both at the same font size and colour, nothing reads as primary. Applying `onSurfaceVariant` to labels (without changing their size) immediately pushes them into a supporting role and lets the values — already in the accent/primary colour — become the visual hero. No size changes needed; colour difference alone establishes the hierarchy.
 
+**Fade the background, switch the text: a colour halfway between light and dark reads on neither**
+To move a surface from a light theme to a dark one over time, blend only the background, and blend it in Oklab so each step changes lightness by the same amount (plain RGB is close for neutrals but dips darker than either end between two hues). Do not blend the text or hands with it: switch them in one step to whichever set has more contrast on the current background. Then check every step against your contrast floor across all preset pairs: a mid-bright foreground (red LED digits) leaves a mid-grey band where neither set reads, so hold the background nearer the end being shown until the text clears 3:1.
+
 ---
 
 ### Data / State

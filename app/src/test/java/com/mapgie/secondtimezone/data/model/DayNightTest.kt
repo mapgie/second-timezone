@@ -88,10 +88,4 @@ class DayNightTest {
         assertNull(subDialFor(100f))
         assertNotNull(subDialFor(160f))
     }
-
-    @Test
-    fun `two-tone icons stand out on their fills`() {
-        assertTrue(contrastRatio(DAY_ICON, DAY_FILL) >= 4.5)
-        assertTrue(contrastRatio(NIGHT_ICON, NIGHT_FILL) >= 4.5)
-    }
 }
