@@ -73,7 +73,6 @@ import com.mapgie.secondtimezone.widget.drawables
 import java.time.ZonedDateTime
 import java.time.format.TextStyle
 import java.util.Locale
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.TextUnit
@@ -88,6 +87,8 @@ import com.mapgie.secondtimezone.data.model.DigitalArrangement
 import com.mapgie.secondtimezone.widget.typeface
 import com.mapgie.secondtimezone.data.model.ghostColor
 import com.mapgie.secondtimezone.data.model.segmentGhost
+import com.mapgie.secondtimezone.data.model.fadedTo
+import com.mapgie.secondtimezone.data.model.shownAt
 import java.time.Instant
 
 /**
@@ -95,13 +96,30 @@ import java.time.Instant
  * the launcher shows, with the label, date window and day/night sub-dial placed by the
  * same arithmetic, plus the label pill. Ticks on its own. The digital face is drawn
  * with Compose text at the sizes the widget would use.
+ *
+ * A clock that fades to its night colours shows the colours of the moment there, or those
+ * at [daylight] (1 day, 0 night) when given, so the settings can show the end being edited.
  */
 @Composable
 fun ClockPreview(
     config: ClockConfig,
     modifier: Modifier = Modifier,
     showLabelRow: Boolean = true,
+    daylight: Float? = null,
 ) {
+    // The fade moves in steps of ten minutes: a look each minute is plenty.
+    val minute by produceState(Instant.now(), config.fadeToNight) {
+        while (config.fadeToNight) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            value = Instant.now()
+        }
+    }
+    val shown = if (daylight != null) config.fadedTo(daylight) else config.shownAt(minute)
+    ShownClock(shown, modifier, showLabelRow)
+}
+
+@Composable
+private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Boolean) {
     Column(
         modifier = modifier.clearAndSetSemantics {
             role = Role.Image
@@ -247,7 +265,7 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
     if (sub != null) {
         val look = indicatorLook(config, Instant.now())
         subBg.visibility = View.VISIBLE
-        subBg.setImageResource(if (look.filled) R.drawable.indicator_disc else R.drawable.indicator_ring)
+        subBg.setImageResource(R.drawable.indicator_ring)
         subBg.imageTintList = ColorStateList.valueOf(look.background)
         subBg.size(sub.diameterDp)
         subBg.translationY = sub.offsetDp * px
@@ -402,14 +420,12 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
             if (look.text != null) {
                 Small(look.text, dp, Color(look.foreground), modifier)
             } else {
-                val disc = if (look.filled) Color(look.background) else Color.Transparent
                 MaterialIcon(
                     painter = painterResource(look.icon),
                     contentDescription = null,
                     tint = Color(look.foreground),
                     modifier = modifier
                         .size((dp * 1.3f).dp)
-                        .background(disc, CircleShape)
                         .padding(2.dp),
                 )
             }

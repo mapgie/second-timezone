@@ -7,12 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +50,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,8 +60,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,23 +70,25 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.ClockFace
+import com.mapgie.secondtimezone.data.model.ClockPalette
 import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
+import com.mapgie.secondtimezone.data.model.DialShape
 import com.mapgie.secondtimezone.data.model.DigitalStyle
 import com.mapgie.secondtimezone.data.model.HourFormat
 import com.mapgie.secondtimezone.data.model.LabelFont
 import com.mapgie.secondtimezone.data.model.LabelPlacement
-import androidx.compose.ui.text.font.FontFamily
-import com.mapgie.secondtimezone.data.model.ClockPalette
-import com.mapgie.secondtimezone.data.model.DialShape
 import com.mapgie.secondtimezone.data.model.ZoneChoice
 import com.mapgie.secondtimezone.data.model.cityName
 import com.mapgie.secondtimezone.data.model.contrastRatio
 import com.mapgie.secondtimezone.data.model.deviceZone
+import com.mapgie.secondtimezone.data.model.fadedTo
+import com.mapgie.secondtimezone.data.model.isDaytime
 import com.mapgie.secondtimezone.data.model.formatUtcOffset
 import com.mapgie.secondtimezone.data.model.opacityPercent
 import com.mapgie.secondtimezone.data.model.regionName
@@ -123,6 +128,9 @@ fun ClockConfigScreen(
     val isNew by viewModel.isNew.collectAsState()
     val zones by viewModel.zones.collectAsState()
     var pickingZone by rememberSaveable { mutableStateOf(false) }
+    // Which colours of a fading clock are being edited, and shown in the preview. Until
+    // picked, the ones in use there now.
+    var editingNight by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
 
     BackHandler(enabled = pickingZone) { pickingZone = false }
@@ -132,6 +140,10 @@ fun ClockConfigScreen(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
+
+    val night = current.fadeToNight && (editingNight ?: !isDaytime(current.zoneId, Instant.now()))
+    val previewDaylight = if (current.fadeToNight) (if (night) 0f else 1f) else null
+    val city = cityName(current.zoneId)
 
     if (pickingZone) {
         ZonePicker(
@@ -159,21 +171,8 @@ fun ClockConfigScreen(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            ClockPreview(
-                config = current,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(vertical = 16.dp)
-                    .width(200.dp),
-            )
-
+        val scroll = rememberScrollState()
+        val settings: @Composable ColumnScope.() -> Unit = {
             SectionHeader("Timezone")
             ZoneRow(zoneId = current.zoneId, onClick = { pickingZone = true })
 
@@ -281,10 +280,23 @@ fun ClockConfigScreen(
             )
             when {
                 current.indicator.followsDaylight -> Hint(
-                    if (current.face.isDigital) "Beside the date. Day is 6:00 to 18:00 there."
-                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 there.",
+                    if (current.face.isDigital) "Beside the date. Day is 6:00 to 18:00 in $city."
+                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 in $city.",
                 )
                 current.indicator == DayNightIndicator.OFFSET -> Hint("Hours ahead of or behind your phone's time.")
+            }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                SwitchRow(
+                    label = "Fade to night colours",
+                    supportingText = "Over the hour around 18:00 and back around 6:00 in $city. " +
+                        "Pick both under Colours.",
+                    checked = current.fadeToNight,
+                    onCheckedChange = { on ->
+                        viewModel.update { it.copy(fadeToNight = on) }
+                        // Show the night straight away: that is what was just turned on.
+                        editingNight = if (on) true else null
+                    },
+                )
             }
 
             SectionHeader("Background")
@@ -312,27 +324,67 @@ fun ClockConfigScreen(
             }
 
             SectionHeader("Colours")
-            PalettePicker(
-                selected = current.matchingPalette,
-                onPick = { palette ->
-                    viewModel.update {
-                        // Keep the chosen background opacity across presets.
-                        val keep = opacityPercent(it.faceColor)
-                        it.withPalette(palette).let { c -> c.copy(faceColor = withOpacity(c.faceColor, keep)) }
-                    }
-                },
-            )
-            ContrastHint(current)
-            ColorSlots(current, onChange = { slot, argb ->
-                viewModel.update {
-                    when (slot) {
-                        ColorSlot.FACE -> it.copy(faceColor = withOpacity(argb, opacityPercent(it.faceColor)))
-                        ColorSlot.MARKS -> it.copy(markColor = argb)
-                        ColorSlot.HANDS -> it.copy(handColor = argb)
-                        ColorSlot.SECONDS -> it.copy(secondColor = argb)
+            if (current.fadeToNight) {
+                // One end of the fade at a time; the preview shows the one being edited.
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(false to "By day", true to "At night").forEach { (isNight, label) ->
+                        val selected = night == isNight
+                        FilterChip(
+                            selected = selected,
+                            onClick = { editingNight = isNight },
+                            label = { Text(label) },
+                            leadingIcon = if (selected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            } else null,
+                        )
                     }
                 }
-            })
+            }
+            if (night) {
+                // The night colours, edited through the clock as it looks at night.
+                val atNight = current.fadedTo(0f)
+                PalettePicker(
+                    selected = current.matchingNightPalette,
+                    onPick = { palette -> viewModel.update { it.withNightPalette(palette) } },
+                )
+                ContrastHint(atNight)
+                ColorSlots(atNight, onChange = { slot, argb ->
+                    viewModel.update {
+                        when (slot) {
+                            ColorSlot.FACE -> it.copy(nightFaceColor = argb)
+                            ColorSlot.MARKS -> it.copy(nightMarkColor = argb)
+                            ColorSlot.HANDS -> it.copy(nightHandColor = argb)
+                            ColorSlot.SECONDS -> it.copy(nightSecondColor = argb)
+                        }
+                    }
+                })
+            } else {
+                PalettePicker(
+                    selected = current.matchingPalette,
+                    onPick = { palette ->
+                        viewModel.update {
+                            // Keep the chosen background opacity across presets.
+                            val keep = opacityPercent(it.faceColor)
+                            it.withPalette(palette).let { c -> c.copy(faceColor = withOpacity(c.faceColor, keep)) }
+                        }
+                    },
+                )
+                ContrastHint(current)
+                ColorSlots(current, onChange = { slot, argb ->
+                    viewModel.update {
+                        when (slot) {
+                            ColorSlot.FACE -> it.copy(faceColor = withOpacity(argb, opacityPercent(it.faceColor)))
+                            ColorSlot.MARKS -> it.copy(markColor = argb)
+                            ColorSlot.HANDS -> it.copy(handColor = argb)
+                            ColorSlot.SECONDS -> it.copy(secondColor = argb)
+                        }
+                    }
+                })
+            }
+            if (current.fadeToNight) FadeHint(current)
 
             // Stacked digits have no room for seconds.
             if (!(current.face.isDigital && current.digitalStyle.stacked)) {
@@ -356,6 +408,65 @@ fun ClockConfigScreen(
                     .height(48.dp),
             ) {
                 Text(if (isNew) "Add clock" else "Save changes")
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+
+        // The preview stays in view while the settings scroll, so every choice shows at once:
+        // above them on a phone held upright, beside them when the screen is wider than tall.
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            // Read here: the layout scopes below hide this one's maxWidth and maxHeight.
+            val wide = maxWidth > maxHeight
+            val besideWidth = minOf(maxHeight * 0.7f, 240.dp)
+            val aboveWidth = minOf(maxHeight * 0.24f, 170.dp)
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ClockPreview(
+                            config = current,
+                            daylight = previewDaylight,
+                            modifier = Modifier.width(besideWidth),
+                        )
+                    }
+                    VerticalDivider()
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(scroll),
+                        content = settings,
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    ClockPreview(
+                        config = current,
+                        daylight = previewDaylight,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(vertical = 12.dp)
+                            .width(aboveWidth),
+                    )
+                    // A line under the preview once the settings scroll beneath it.
+                    HorizontalDivider(
+                        color = if (scroll.value > 0) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(scroll),
+                        content = settings,
+                    )
+                }
             }
         }
     }
@@ -654,6 +765,24 @@ private fun ContrastHint(config: ClockConfig) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+    }
+}
+
+/**
+ * What the fade will and will not show: with no background only the time and markings
+ * change, and two backgrounds alike in lightness differ by hue alone.
+ */
+@Composable
+private fun FadeHint(config: ClockConfig) {
+    val marks = if (config.face.isDigital) "the time and date" else "the hands and markings"
+    when {
+        config.shape == DialShape.NONE ->
+            Hint("With no background, only $marks change, in one step.")
+        config.dayAndNightAlike && config.indicator != DayNightIndicator.SUN_MOON ->
+            Hint(
+                "The day and night backgrounds are close in lightness, so the change is hard to see " +
+                    "for some people. Make one lighter or darker, or add Sun and moon under Day and night.",
+            )
     }
 }
 

@@ -45,22 +45,18 @@ fun nextOffsetChange(zone: ZoneId, local: ZoneId, now: Instant): Instant? =
         local.rules.nextTransition(now)?.instant,
     ).minOrNull()
 
-/** Two-tone sub-dial colours: a pale sky by day, a deep navy by night. Icon on top. */
-const val DAY_FILL = 0xFFFFE6A3.toInt()
-const val DAY_ICON = 0xFF6B4300.toInt()
-const val NIGHT_FILL = 0xFF1E2A47.toInt()
-const val NIGHT_ICON = 0xFFE8EEFF.toInt()
-
 /**
  * The next moment any clock's look changes on its own: Sunday starting or ending for a
- * day-and-date clock, 6:00 or 18:00 for a day/night indicator, a daylight-saving change
- * for a time-difference sub-dial. Null when no clock needs one.
+ * day-and-date clock, 6:00 or 18:00 for the sun and moon, a step of the dawn or dusk fade,
+ * a daylight-saving change for a time difference. Null when no clock needs one.
  */
 fun nextWidgetRefresh(configs: Collection<ClockConfig>, deviceZone: ZoneId, now: Instant): Instant? {
     val times = mutableListOf<Instant>()
     nextSundayChange(configs.filter { it.showsWeekday }.map { it.zoneId }, now)?.let(times::add)
     configs.filter { it.indicator.followsDaylight }.map { it.zoneId }.distinct()
         .forEach { times += nextDaylightChange(it, now) }
+    configs.filter { it.fadeToNight }.map { it.zoneId }.distinct()
+        .forEach { times += nextFadeStep(it, now) }
     configs.filter { it.indicator == DayNightIndicator.OFFSET }.map { it.zoneId }.distinct()
         .forEach { id -> nextOffsetChange(ZoneId.of(id), deviceZone, now)?.let(times::add) }
     return times.minOrNull()

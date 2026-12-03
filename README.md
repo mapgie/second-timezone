@@ -6,14 +6,15 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
 - **Six faces:** Minimal, Classic, Bold, Numerals, Chronograph and Digital. Circle, rounded square or no background, with adjustable opacity.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
-- **Day or night there, at a glance:** a sun or moon, day and night colours, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
+- **Day or night there, at a glance:** a sun or moon, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
+- **Fade to night colours.** Pick a second set of colours for the night and the face fades to them over the hour around 18:00 there, and back around 6:00. The background blends in steps; the hands and time switch once, to whichever set reads better.
 - **Digital in nine looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked, and seven-segment LCD and LED), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits. On a wide, short widget the weekday and AM/PM sit to the left of the time and the date to the right, like a wall clock.
-- **Colours:** nine presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
+- **Colours:** nine presets, or pick your own for the background, markings, hands and second hand, by day and, if the clock fades, at night. The app tells you when the hands would be hard to read.
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
 - **Optional seconds**, per widget: a second hand, or seconds on the digital face.
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
 - **A clock board in the app.** Open the app to see your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is.
-- **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm redraws a clock when something on it changes with the hour (Sunday turning red, day turning to night, a daylight-saving change), without waking the phone.
+- **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm redraws a clock when something on it changes with the hour (Sunday turning red, day turning to night, a step of the dusk fade, a daylight-saving change), without waking the phone.
 
 Requires Android 12 (API 31) or later.
 
@@ -28,6 +29,7 @@ Requires Android 12 (API 31) or later.
 | Settings model, presets, contrast | `data/model/ClockConfig.kt` |
 | Date window placement per widget size | `data/model/DateWindow.kt` |
 | Day/night, time difference, refresh times | `data/model/DayNight.kt`, `widget/WidgetRefresh.kt` |
+| Fade to night colours, colour blending | `data/model/NightFade.kt` |
 | Digital sizing and patterns | `data/model/DigitalClock.kt` |
 | Digital layouts, one per style | `tools/generate_widget_layouts.py` → `res/layout/widget_digital_*.xml` |
 | Seven-segment fonts (LCD, LED) | `tools/generate_segment_fonts.py` → `res/font/segment_*.ttf` |

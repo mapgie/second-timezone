@@ -396,7 +396,6 @@ INDICATORS = {
     "indicator_sun": sun,
     "indicator_moon": moon,
     "indicator_ring": lambda: stroke(circle_d(24, 24, 22.5), 2.2),
-    "indicator_disc": lambda: fill(circle_d(24, 24, 24)),
 }
 
 

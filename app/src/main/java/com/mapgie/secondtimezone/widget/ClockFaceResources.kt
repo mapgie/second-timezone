@@ -8,11 +8,7 @@ import androidx.annotation.LayoutRes
 import com.mapgie.secondtimezone.R
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.ClockFace
-import com.mapgie.secondtimezone.data.model.DAY_FILL
-import com.mapgie.secondtimezone.data.model.DAY_ICON
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
-import com.mapgie.secondtimezone.data.model.NIGHT_FILL
-import com.mapgie.secondtimezone.data.model.NIGHT_ICON
 import com.mapgie.secondtimezone.data.model.deviceZone
 import com.mapgie.secondtimezone.data.model.isDaytime
 import com.mapgie.secondtimezone.data.model.offsetBadge
@@ -102,10 +98,9 @@ val DialShape.background: Int?
         DialShape.NONE -> null
     }
 
-/** How a day/night indicator looks right now: an icon or a time difference, and its colours. */
+/** How a day/night indicator looks right now: a sun or moon, or a time difference. */
 class IndicatorLook(
-    /** A filled disc behind (day and night colours) rather than a ring. */
-    val filled: Boolean,
+    /** The ring of the sub-dial on an analogue face. */
     val background: Int,
     val foreground: Int,
     @DrawableRes val icon: Int,
@@ -113,25 +108,14 @@ class IndicatorLook(
     val text: String?,
 )
 
-/** Shared by the widget and the in-app preview, so both show the same thing. */
+/**
+ * Shared by the widget and the in-app preview, so both show the same thing. [config] is
+ * the clock as shown at [now] ([shownAt]), so a fading clock's marks are the current ones.
+ */
 fun indicatorLook(config: ClockConfig, now: Instant): IndicatorLook {
-    val day = isDaytime(config.zoneId, now)
-    val icon = if (day) R.drawable.indicator_sun else R.drawable.indicator_moon
-    return when (config.indicator) {
-        DayNightIndicator.TWO_TONE -> IndicatorLook(
-            filled = true,
-            background = if (day) DAY_FILL else NIGHT_FILL,
-            foreground = if (day) DAY_ICON else NIGHT_ICON,
-            icon = icon,
-            text = null,
-        )
-        DayNightIndicator.OFFSET -> IndicatorLook(
-            filled = false,
-            background = config.markColor,
-            foreground = config.markColor,
-            icon = icon,
-            text = offsetBadge(ZoneId.of(config.zoneId), deviceZone(), now),
-        )
-        else -> IndicatorLook(false, config.markColor, config.markColor, icon, null)
-    }
+    val icon = if (isDaytime(config.zoneId, now)) R.drawable.indicator_sun else R.drawable.indicator_moon
+    val text = if (config.indicator == DayNightIndicator.OFFSET) {
+        offsetBadge(ZoneId.of(config.zoneId), deviceZone(), now)
+    } else null
+    return IndicatorLook(config.markColor, config.markColor, icon, text)
 }

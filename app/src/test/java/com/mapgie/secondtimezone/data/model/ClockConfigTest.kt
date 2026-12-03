@@ -75,6 +75,51 @@ class ClockConfigTest {
     }
 
     @Test
+    fun `a preset is still recognised after its background is made see-through`() {
+        val ocean = tokyo.withPalette(ClockPalette.OCEAN)
+        assertEquals(ClockPalette.OCEAN, ocean.copy(faceColor = withOpacity(ocean.faceColor, 60)).matchingPalette)
+    }
+
+    @Test
+    fun `night colours set from a preset are recognised as that preset`() {
+        assertEquals(ClockPalette.NOIR, tokyo.withNightPalette(ClockPalette.NOIR).matchingNightPalette)
+        assertNull(tokyo.withNightPalette(ClockPalette.NOIR).copy(nightHandColor = 0xFF00FF00.toInt()).matchingNightPalette)
+    }
+
+    @Test
+    fun `a new clock fades to the midnight colours when the fade is turned on`() {
+        assertFalse(tokyo.fadeToNight)
+        assertEquals(ClockPalette.MIDNIGHT, tokyo.matchingNightPalette)
+    }
+
+    @Test
+    fun `the fade and the night colours survive a round trip`() {
+        val c = tokyo.copy(fadeToNight = true).withNightPalette(ClockPalette.OCEAN).copy(nightSecondColor = 0xFF00FF00.toInt())
+        assertEquals(c, ClockConfig.decode(c.encode()))
+    }
+
+    @Test
+    fun `a record from before the fade does not fade`() {
+        val c = ClockConfig.decode("zone=UTC\nindicator=sunmoon")!!
+        assertFalse(c.fadeToNight)
+        assertEquals(ClockPalette.MIDNIGHT, c.matchingNightPalette)
+    }
+
+    @Test
+    fun `the old day and night colours become the fade, keeping the sun and moon`() {
+        val c = ClockConfig.decode("zone=UTC\nindicator=twotone")!!
+        assertTrue(c.fadeToNight)
+        assertEquals(DayNightIndicator.SUN_MOON, c.indicator)
+    }
+
+    @Test
+    fun `day and night backgrounds alike in lightness are flagged`() {
+        assertTrue(tokyo.withPalette(ClockPalette.PAPER).withNightPalette(ClockPalette.SAGE).dayAndNightAlike)
+        assertTrue(tokyo.withPalette(ClockPalette.OCEAN).withNightPalette(ClockPalette.MIDNIGHT).dayAndNightAlike)
+        assertFalse(tokyo.withPalette(ClockPalette.PAPER).withNightPalette(ClockPalette.MIDNIGHT).dayAndNightAlike)
+    }
+
+    @Test
     fun `a hand-picked colour no longer matches any preset`() {
         assertNull(tokyo.withPalette(ClockPalette.OCEAN).copy(handColor = 0xFF00FF00.toInt()).matchingPalette)
     }
@@ -123,11 +168,11 @@ class ClockConfigTest {
     fun `date, indicator and digital style survive a round trip`() {
         val c = ClockConfig(
             zoneId = "Asia/Tokyo", date = DateDisplay.DAY_DATE,
-            indicator = DayNightIndicator.TWO_TONE, digitalStyle = DigitalStyle.STACKED,
+            indicator = DayNightIndicator.OFFSET, digitalStyle = DigitalStyle.STACKED,
         )
         val back = ClockConfig.decode(c.encode())!!
         assertEquals(DateDisplay.DAY_DATE, back.date)
-        assertEquals(DayNightIndicator.TWO_TONE, back.indicator)
+        assertEquals(DayNightIndicator.OFFSET, back.indicator)
         assertEquals(DigitalStyle.STACKED, back.digitalStyle)
     }
 
@@ -153,7 +198,7 @@ class ClockConfigTest {
     @Test
     fun `date, indicator and style ids are stable for storage`() {
         assertEquals(listOf("none", "date", "daydate"), DateDisplay.entries.map { it.id })
-        assertEquals(listOf("none", "sunmoon", "twotone", "offset"), DayNightIndicator.entries.map { it.id })
+        assertEquals(listOf("none", "sunmoon", "offset"), DayNightIndicator.entries.map { it.id })
         assertEquals(
             listOf("clean", "thin", "bold", "condensed", "serif", "mono", "stacked", "lcd", "led"),
             DigitalStyle.entries.map { it.id },

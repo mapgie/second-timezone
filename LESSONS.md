@@ -53,6 +53,9 @@ Hardcoded colours in `TextStyle` entries override Material3's `LocalContentColor
 **Denied "exact alarms" / notifications permissions need a Settings link, not a retry**
 `AlarmManager.canScheduleExactAlarms()` (API 31+) and the `POST_NOTIFICATIONS` runtime permission can't be re-prompted with the normal permission dialog once denied — calling the same request again is a no-op. If your app schedules reminders, a denied permission silently means "nothing fires", with no indication to the user why. Use `permission/PermissionHelper.kt` to deep-link into the right Settings screen (`Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM` with a `package:` URI, or `Settings.ACTION_APP_NOTIFICATION_SETTINGS`), and surface the current state in your settings screen. Re-check the permission state on `ON_RESUME` (via a `LifecycleEventObserver`) since the user returns from the Settings app without the Activity restarting.
 
+**Read BoxWithConstraints' maxWidth and maxHeight in its own scope**
+Compose's layout scopes carry a DSL marker, so inside a nested `Row { }`, `Column { }` or `Box { }` the outer `BoxWithConstraintsScope` is no longer an implicit receiver, and `maxHeight` there fails to compile ("cannot be called in this context with an implicit receiver"). Read the constraints into plain values at the top of the `BoxWithConstraints` content (`val wide = maxWidth > maxHeight`) and pass those down.
+
 ---
 
 ### UI / UX
@@ -77,6 +80,9 @@ Removing chip, text-field, or button borders entirely loses the affordance that 
 
 **Section labels and values need different visual tiers — colour is the cheapest separator**
 When a form has section labels ("Flow", "Symptoms") and entered values ("Medium", "2 hours"), both at the same font size and colour, nothing reads as primary. Applying `onSurfaceVariant` to labels (without changing their size) immediately pushes them into a supporting role and lets the values — already in the accent/primary colour — become the visual hero. No size changes needed; colour difference alone establishes the hierarchy.
+
+**Fade the background, switch the text: a colour halfway between light and dark reads on neither**
+To move a surface from a light theme to a dark one over time, blend only the background, and blend it in Oklab so each step changes lightness by the same amount (plain RGB is close for neutrals but dips darker than either end between two hues). Do not blend the text or hands with it: switch them in one step to whichever set has more contrast on the current background. Then check every step against your contrast floor across all preset pairs: a mid-bright foreground (red LED digits) leaves a mid-grey band where neither set reads, so hold the background nearer the end being shown until the text clears 3:1.
 
 ---
 
