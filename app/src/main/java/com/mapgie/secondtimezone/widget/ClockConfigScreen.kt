@@ -7,12 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +50,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,8 +60,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,19 +70,19 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.ClockFace
+import com.mapgie.secondtimezone.data.model.ClockPalette
 import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
+import com.mapgie.secondtimezone.data.model.DialShape
 import com.mapgie.secondtimezone.data.model.DigitalStyle
 import com.mapgie.secondtimezone.data.model.HourFormat
 import com.mapgie.secondtimezone.data.model.LabelFont
 import com.mapgie.secondtimezone.data.model.LabelPlacement
-import androidx.compose.ui.text.font.FontFamily
-import com.mapgie.secondtimezone.data.model.ClockPalette
-import com.mapgie.secondtimezone.data.model.DialShape
 import com.mapgie.secondtimezone.data.model.ZoneChoice
 import com.mapgie.secondtimezone.data.model.cityName
 import com.mapgie.secondtimezone.data.model.contrastRatio
@@ -159,21 +162,8 @@ fun ClockConfigScreen(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
-        ) {
-            ClockPreview(
-                config = current,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(vertical = 16.dp)
-                    .width(200.dp),
-            )
-
+        val scroll = rememberScrollState()
+        val settings: @Composable ColumnScope.() -> Unit = {
             SectionHeader("Timezone")
             ZoneRow(zoneId = current.zoneId, onClick = { pickingZone = true })
 
@@ -356,6 +346,56 @@ fun ClockConfigScreen(
                     .height(48.dp),
             ) {
                 Text(if (isNew) "Add clock" else "Save changes")
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+
+        // The preview stays in view while the settings scroll, so every choice shows at once:
+        // above them on a phone held upright, beside them when the screen is wider than tall.
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            if (maxWidth > maxHeight) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ClockPreview(config = current, modifier = Modifier.width(minOf(maxHeight * 0.7f, 240.dp)))
+                    }
+                    VerticalDivider()
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(scroll),
+                        content = settings,
+                    )
+                }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    ClockPreview(
+                        config = current,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(vertical = 12.dp)
+                            .width(minOf(maxHeight * 0.24f, 170.dp)),
+                    )
+                    // A line under the preview once the settings scroll beneath it.
+                    HorizontalDivider(
+                        color = if (scroll.value > 0) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(scroll),
+                        content = settings,
+                    )
+                }
             }
         }
     }
