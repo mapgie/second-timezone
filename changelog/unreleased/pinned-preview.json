@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "changed": [
+    "The clock's preview stays at the top of its settings while you scroll, or beside them on a wide screen, so every choice shows straight away."
+  ]
+}
