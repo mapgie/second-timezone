@@ -3,8 +3,8 @@
     <string name="app_name">Second Timezone</string>
 
     <string name="widget_name">Timezone clock</string>
-    <string name="widget_description">An analogue or digital clock for any timezone, with your choice of face and colours.</string>
-    <string name="widget_content_description">Clock showing the time in %1$s</string>
+    <string name="widget_description">An analogue clock for any timezone, with your choice of face and colours.</string>
+    <string name="widget_content_description">Analogue clock showing the time in %1$s</string>
     <string name="widget_placeholder_label">Clock</string>
     <string name="widget_setup">Tap to choose a timezone</string>
     <string name="widget_label_separator">" · "</string>

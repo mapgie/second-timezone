@@ -13,8 +13,7 @@ data class FaceDrawables(
     @DrawableRes val second: Int,
 )
 
-/** Null for the digital face, which has no dial or hands. */
-val ClockFace.drawables: FaceDrawables?
+val ClockFace.drawables: FaceDrawables
     get() = when (this) {
         ClockFace.MINIMAL -> FaceDrawables(
             R.drawable.clock_dial_minimal, R.drawable.clock_hour_minimal,
@@ -36,11 +35,6 @@ val ClockFace.drawables: FaceDrawables?
             R.drawable.clock_dial_chronograph, R.drawable.clock_hour_chronograph,
             R.drawable.clock_minute_chronograph, R.drawable.clock_second_chronograph,
         )
-        ClockFace.DAY_DATE -> FaceDrawables(
-            R.drawable.clock_dial_daydate, R.drawable.clock_hour_daydate,
-            R.drawable.clock_minute_daydate, R.drawable.clock_second_daydate,
-        )
-        ClockFace.DIGITAL -> null
     }
 
 /** Background drawable for a shape, or null when the dial has none. */

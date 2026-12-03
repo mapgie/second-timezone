@@ -4,26 +4,15 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import com.mapgie.secondtimezone.SecondTimezoneApplication
 import kotlinx.coroutines.launch
 
 /**
- * The clock widget. All it does is hand each widget its views; the launcher keeps time.
- * Updates happen on placement, on reconfigure, on resize, when the system asks
- * (updatePeriodMillis is 0, so that is after boot and app updates), and when the phone's
- * 12/24-hour setting or language changes, which the digital face is sized and worded for,
- * and when Sunday starts or ends for a day-date clock ([SundayRefresh]).
+ * The analogue clock widget. All it does is hand each widget its views; the launcher
+ * keeps time. Updates happen on placement, on reconfigure, and when the system asks
+ * (updatePeriodMillis is 0, so that is after boot and app updates).
  */
 class ClockWidgetProvider : AppWidgetProvider() {
-
-    override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_LOCALE_CHANGED, SundayRefresh.ACTION ->
-                onUpdate(context, AppWidgetManager.getInstance(context), placedIds(context))
-            else -> super.onReceive(context, intent)
-        }
-    }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         val pending = goAsync()
@@ -31,14 +20,13 @@ class ClockWidgetProvider : AppWidgetProvider() {
         app.appScope.launch {
             try {
                 appWidgetIds.forEach { id -> render(context, manager, app.clockWidgetStore, id) }
-                SundayRefresh.schedule(context, app.clockWidgetStore)
             } finally {
                 pending.finish()
             }
         }
     }
 
-    /** Resized: the date window and the digits are sized per widget size, so rebuild. */
+    /** Resized: the date window is placed per size, so rebuild. */
     override fun onAppWidgetOptionsChanged(
         context: Context,
         manager: AppWidgetManager,
@@ -54,7 +42,6 @@ class ClockWidgetProvider : AppWidgetProvider() {
         app.appScope.launch {
             try {
                 app.clockWidgetStore.remove(appWidgetIds)
-                SundayRefresh.schedule(context, app.clockWidgetStore)
             } finally {
                 pending.finish()
             }

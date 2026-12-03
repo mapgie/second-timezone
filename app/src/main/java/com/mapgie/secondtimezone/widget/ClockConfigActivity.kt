@@ -72,7 +72,6 @@ class ClockConfigActivity : ComponentActivity() {
                 app.clockWidgetStore,
                 appWidgetId,
             )
-            SundayRefresh.schedule(this@ClockConfigActivity, app.clockWidgetStore)
             setResult(
                 RESULT_OK,
                 Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
