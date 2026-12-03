@@ -17,6 +17,21 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.5.0-beta.1] - 2026-12-03
+
+### Added
+- Fade to night colours: pick a second set of colours for the night, and the clock fades to them over the hour around 18:00 in its timezone and back around 6:00.
+- Colours has By day and At night choices when the clock fades, and the preview shows the one you are editing.
+
+### Changed
+- The clock's preview stays at the top of its settings while you scroll, or beside them on a wide screen, so every choice shows straight away.
+- Day and night colours, the coloured sun and moon dial, is now the fade. Clocks that used it keep the sun and moon and fade to the Midnight colours.
+- The day and night hints name the clock's city instead of saying "there".
+
+### Fixed
+- A colour preset stays ticked after the background's opacity is changed.
+
+---
 ## [0.4.0-beta.1] - 2026-12-03
 
 ### Added
