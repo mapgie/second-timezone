@@ -17,6 +17,21 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.1.0-beta.1] - 2026-12-03
+
+### Added
+- Analogue clock home screen widget that shows the time in any timezone you choose, kept by the launcher so it costs no battery
+- Each clock has its own settings: timezone, label, face (Minimal, Classic, Bold, Numerals, Chronograph), background shape and opacity, colours, and an optional second hand
+- Chronograph face with a quarter-second track and a date window showing the day in the clock's timezone
+- Timezone search by city, region or offset (for example +5:30), plus plain UTC, showing how far ahead or behind each place is
+- Seven colour presets, plus a custom colour for the background, markings, hands and second hand, with a hint when the hands would be hard to see
+- The label under each clock shows the weekday in that timezone
+- Clocks screen listing every clock on your home screen, with an Add clock button and tap to edit
+
+### Changed
+- Requires Android 12 or later
+
+---
 ## [0.0.0-beta.1] - 2026-12-02
 
 ### Added
