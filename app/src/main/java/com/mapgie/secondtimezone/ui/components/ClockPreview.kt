@@ -357,7 +357,7 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
             delay(1000 - System.currentTimeMillis() % 1000)
         }
     }
-    val style = config.digitalStyle
+    val style = config.digits
     val patterns = digitalPatterns(config.hourFormat, config.secondsShown, style)
     val timePattern = if (twelveHour) patterns.time12 else patterns.time24
     val ampmPattern = if (twelveHour) patterns.ampm12 else patterns.ampm24

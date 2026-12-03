@@ -29,7 +29,10 @@ data class ClockConfig(
     val date: DateDisplay = DateDisplay.NONE,
     /** Whether it is day or night there: a sub-dial at 6 o'clock, or beside the date. */
     val indicator: DayNightIndicator = DayNightIndicator.NONE,
-    /** Digital face only: the typeface and arrangement of the digits. */
+    /**
+     * The Digital face's font, one of [DigitalStyle.fonts]. Kept while another face is
+     * chosen, so going back to Digital brings it back. What a face draws is [digits].
+     */
     val digitalStyle: DigitalStyle = DigitalStyle.CLEAN,
     /**
      * The face fades to the night colours at dusk and back at dawn (see [shownAt]). The
@@ -58,9 +61,22 @@ data class ClockConfig(
     /** The weekday shows on the face or in the date line (red on Sundays). */
     val showsWeekday: Boolean get() = date == DateDisplay.DAY_DATE
 
-    /** Seconds are shown: the stacked digital style has no room for them. */
+    /** The digits a digital face draws: its own (Stacked, LCD, LED) or Digital's font. */
+    val digits: DigitalStyle get() = face.digits ?: digitalStyle
+
+    /** Seconds are shown: the Stacked face has no room for them. */
     val secondsShown: Boolean
-        get() = showSeconds && !(face.isDigital && digitalStyle.stacked)
+        get() = showSeconds && !(face.isDigital && digits.stacked)
+
+    /**
+     * The clock on [face]. A face with colours of its own (LCD, LED) brings them, keeping
+     * the background's opacity, unless the colours were picked by hand: those stay.
+     */
+    fun withFace(face: ClockFace): ClockConfig {
+        val own = face.colours
+        if (own == null || matchingPalette == null) return copy(face = face)
+        return copy(face = face).withPalette(own).copy(faceColor = withOpacity(own.face, opacityPercent(faceColor)))
+    }
 
     fun withPalette(palette: ClockPalette): ClockConfig = copy(
         faceColor   = palette.face,
@@ -162,12 +178,19 @@ data class ClockConfig(
             // digital face always had "Thu 3 Dec", and a short-lived Day-date face existed:
             // it is now Classic with the day and date.
             val storedFace = map["face"]
-            val face = if (storedFace == LEGACY_DAY_DATE_FACE) ClockFace.CLASSIC else ClockFace.fromId(storedFace) ?: d.face
+            val storedStyle = DigitalStyle.fromId(map["digitalStyle"])
+            // Stacked, LCD and LED were styles of the Digital face before they were faces.
+            val styleFace = ClockFace.entries.firstOrNull { it.digits != null && it.digits == storedStyle }
+            val face = when {
+                storedFace == LEGACY_DAY_DATE_FACE -> ClockFace.CLASSIC
+                storedFace == ClockFace.DIGITAL.id && styleFace != null -> styleFace
+                else -> ClockFace.fromId(storedFace) ?: d.face
+            }
             val storedIndicator = map["indicator"]
             val legacyDate = when {
                 storedFace == LEGACY_DAY_DATE_FACE -> DateDisplay.DAY_DATE
                 face == ClockFace.CHRONOGRAPH -> DateDisplay.DATE
-                face == ClockFace.DIGITAL -> DateDisplay.DAY_DATE
+                storedFace == ClockFace.DIGITAL.id -> DateDisplay.DAY_DATE
                 else -> d.date
             }
             return ClockConfig(
@@ -187,7 +210,7 @@ data class ClockConfig(
                 date        = map["date"]?.let { DateDisplay.fromId(it) } ?: legacyDate,
                 indicator   = if (storedIndicator == LEGACY_TWO_TONE) DayNightIndicator.SUN_MOON
                               else DayNightIndicator.fromId(storedIndicator) ?: d.indicator,
-                digitalStyle = DigitalStyle.fromId(map["digitalStyle"]) ?: d.digitalStyle,
+                digitalStyle = storedStyle?.takeIf { it.isFont } ?: d.digitalStyle,
                 fadeToNight = map["fadeToNight"]?.toBooleanStrictOrNull() ?: (storedIndicator == LEGACY_TWO_TONE),
                 nightFaceColor   = map["nightFaceColor"]?.toIntOrNull() ?: d.nightFaceColor,
                 nightMarkColor   = map["nightMarkColor"]?.toIntOrNull() ?: d.nightMarkColor,
@@ -227,13 +250,26 @@ enum class ClockFace(
     val label: String,
     /** Shows the time as digits (see [digitalLayoutFor]) instead of hands. */
     val isDigital: Boolean = false,
+    /** A digital face's own digits; null for Digital, whose font is picked. */
+    val digits: DigitalStyle? = null,
 ) {
     MINIMAL("minimal", "Minimal"),
     CLASSIC("classic", "Classic"),
     BOLD("bold", "Bold"),
     NUMERALS("numerals", "Numerals"),
     CHRONOGRAPH("chronograph", "Chronograph"),
-    DIGITAL("digital", "Digital", isDigital = true);
+    DIGITAL("digital", "Digital", isDigital = true),
+    STACKED("stacked", "Stacked", isDigital = true, digits = DigitalStyle.STACKED),
+    LCD("lcd", "LCD", isDigital = true, digits = DigitalStyle.LCD),
+    LED("led", "LED", isDigital = true, digits = DigitalStyle.LED);
+
+    /** Colours the face is known by, brought along when it is picked ([ClockConfig.withFace]). */
+    val colours: ClockPalette?
+        get() = when (this) {
+            LCD -> ClockPalette.LCD
+            LED -> ClockPalette.LED
+            else -> null
+        }
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
@@ -287,7 +323,9 @@ enum class DayNightIndicator(val id: String, val label: String) {
 }
 
 /**
- * Looks for the digital face. [family] is the android:fontFamily of the digits;
+ * How digits are drawn: the Digital face's fonts ([fonts]), and the digits of the Stacked,
+ * LCD and LED faces ([ClockFace.digits]). Each has its own widget layout, since a widget
+ * cannot change a view's font. [family] is the android:fontFamily of the digits;
  * [digitEm] and [colonEm] are generous widths of a tabular digit and the colon in that
  * family, used to size the digits so they fit (see [digitalLayoutFor]).
  */
@@ -323,8 +361,14 @@ enum class DigitalStyle(
 
     val ghost: Boolean get() = ghostAlpha > 0f
 
+    /** A font for the Digital face, rather than the digits of a face of its own. */
+    val isFont: Boolean get() = ClockFace.entries.none { it.digits == this }
+
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+
+        /** The Digital face's choice of font. */
+        val fonts: List<DigitalStyle> get() = entries.filter { it.isFont }
     }
 }
 

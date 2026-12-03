@@ -219,8 +219,8 @@ object ClockRemoteViews {
         now: Instant,
     ): RemoteViews {
         // One layout per style: a widget cannot change a view's font.
-        val views = RemoteViews(context.packageName, config.digitalStyle.layout)
-        val patterns = digitalPatterns(config.hourFormat, config.secondsShown, config.digitalStyle)
+        val views = RemoteViews(context.packageName, config.digits.layout)
+        val patterns = digitalPatterns(config.hourFormat, config.secondsShown, config.digits)
 
         // The background is a panel fitted around the time (DigitalLayout), not a square:
         // a plain rectangle the size of the column, its corners rounded through its outline.
@@ -253,7 +253,7 @@ object ClockRemoteViews {
         views.setTextViewTextSize(R.id.digital_ampm, TypedValue.COMPLEX_UNIT_DIP, layout.ampmTextDp)
 
         // Segment styles: the unlit segments behind the time, the same font and size.
-        val style = config.digitalStyle
+        val style = config.digits
         views.setViewVisibility(R.id.digital_ghost, if (style.ghost) View.VISIBLE else View.GONE)
         if (style.ghost) {
             views.setTextViewText(R.id.digital_ghost, segmentGhost(config.secondsShown, twelveHour))

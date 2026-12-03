@@ -224,7 +224,18 @@ fun ClockConfigScreen(
             }
 
             SectionHeader("Face")
-            FacePicker(current, onPick = { face -> viewModel.update { it.copy(face = face) } })
+            FacePicker(current, onPick = { face -> viewModel.update { it.withFace(face) } })
+
+            if (current.face == ClockFace.DIGITAL) {
+                SectionHeader("Font")
+                ChipRow(
+                    options = DigitalStyle.fonts,
+                    selected = current.digitalStyle,
+                    label = { it.label },
+                    typeface = { it.typeface(context) },
+                    onPick = { style -> viewModel.update { it.copy(digitalStyle = style) } },
+                )
+            }
 
             if (current.face.isDigital) {
                 SectionHeader("Time format")
@@ -243,20 +254,6 @@ fun ClockConfigScreen(
                             } else null,
                         )
                     }
-                }
-            }
-
-            if (current.face.isDigital) {
-                SectionHeader("Style")
-                ChipRow(
-                    options = DigitalStyle.entries,
-                    selected = current.digitalStyle,
-                    label = { it.label },
-                    typeface = { it.typeface(context) },
-                    onPick = { style -> viewModel.update { it.copy(digitalStyle = style) } },
-                )
-                if (current.digitalStyle.segment) {
-                    Hint("Try the LCD or LED colours under Colours.")
                 }
             }
 
@@ -387,7 +384,7 @@ fun ClockConfigScreen(
             if (current.fadeToNight) FadeHint(current)
 
             // Stacked digits have no room for seconds.
-            if (!(current.face.isDigital && current.digitalStyle.stacked)) {
+            if (!(current.face.isDigital && current.digits.stacked)) {
                 SectionHeader(if (current.face.isDigital) "Seconds" else "Second hand")
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     SwitchRow(
@@ -633,7 +630,8 @@ private fun ZonePicker(
 
 @Composable
 private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
-    // Rows of three keep each preview big enough to tell the faces apart.
+    // Rows of three keep each preview big enough to tell the faces apart. Each shows the
+    // clock as picking it would make it, so LCD and LED come in their own colours.
     ClockFace.entries.chunked(3).forEach { row -> Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -659,7 +657,7 @@ private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ClockPreview(
-                    config = config.copy(face = face),
+                    config = config.withFace(face),
                     showLabelRow = false,
                     modifier = Modifier.size(64.dp),
                 )
