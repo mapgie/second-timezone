@@ -109,4 +109,32 @@ class DigitalClockTest {
     fun `older records without an hour format follow the phone`() {
         assertEquals(HourFormat.SYSTEM, ClockConfig.decode("zone=Asia/Tokyo")?.hourFormat)
     }
+
+    @Test
+    fun `unlit segments cover every digit the time can light`() {
+        for (seconds in listOf(false, true)) {
+            for (format in HourFormat.entries) {
+                val p = digitalPatterns(format, seconds, DigitalStyle.LCD)
+                for (pattern in listOf(p.time12, p.time24)) {
+                    // The widest time: a 12-hour "h" can still be two digits (10 to 12).
+                    val widest = pattern.replace("HH", "88").replace("h", "88")
+                        .replace("m", "8").replace("s", "8")
+                    assertEquals(widest, segmentGhost(seconds))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `unlit segments are a faint copy of the time colour`() {
+        val ghost = ghostColor(0xFF1B2316.toInt())
+        assertEquals(0x1B2316, ghost and 0x00FFFFFF)
+        assertEquals(Math.round(255 * GHOST_ALPHA), ghost ushr 24)
+    }
+
+    @Test
+    fun `only the LCD shows unlit segments`() {
+        assertEquals(listOf(DigitalStyle.LCD), DigitalStyle.entries.filter { it.ghost })
+        assertTrue(DigitalStyle.entries.filter { it.ghost }.all { it.segment })
+    }
 }

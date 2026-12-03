@@ -25,6 +25,9 @@ STYLES = {
     "serif": ("serif", False),
     "mono": ("monospace", False),
     "stacked": ("sans-serif-black", True),
+    # Seven-segment fonts from tools/generate_segment_fonts.py.
+    "lcd": ("@font/segment_lcd", False),
+    "led": ("@font/segment_led", False),
 }
 
 LABEL_FONTS = {
@@ -59,27 +62,51 @@ def face_labels() -> str:
 
 def time_view(family: str, stacked: bool) -> str:
     if stacked:
-        extra = '''                    android:gravity="center"
-                    android:lineSpacingMultiplier="0.82"
-                    android:maxLines="2"
-                    android:format12Hour="hh&#10;mm"
-                    android:format24Hour="HH&#10;mm"
+        extra = '''                        android:gravity="center"
+                        android:lineSpacingMultiplier="0.82"
+                        android:maxLines="2"
+                        android:format12Hour="hh&#10;mm"
+                        android:format24Hour="HH&#10;mm"
 '''
     else:
-        extra = '''                    android:maxLines="1"
-                    android:format12Hour="h:mm"
-                    android:format24Hour="HH:mm"
+        extra = '''                        android:maxLines="1"
+                        android:format12Hour="h:mm"
+                        android:format24Hour="HH:mm"
 '''
-    return f'''                <!-- Tabular figures keep the width steady as the digits change. -->
-                <TextClock
-                    android:id="@+id/digital_time"
+    return f'''                <!--
+                    The time over its unlit segments (digital_ghost, "88:88"), shown only by
+                    the segment styles. The time is end-aligned so a 12-hour "9:41" leaves
+                    the first digit dark. Tabular figures keep the width steady.
+                -->
+                <FrameLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="{family}"
-                    android:fontFeatureSettings="tnum"
-                    android:includeFontPadding="false"
-{extra}                    android:textColor="@color/clock_preview_hands"
-                    android:textSize="40sp" />
+                    android:layout_height="wrap_content">
+
+                    <TextView
+                        android:id="@+id/digital_ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="{family}"
+                        android:fontFeatureSettings="tnum"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="88:88"
+                        android:textColor="@color/clock_preview_hands"
+                        android:textSize="40sp"
+                        android:visibility="gone" />
+
+                    <TextClock
+                        android:id="@+id/digital_time"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="end"
+                        android:fontFamily="{family}"
+                        android:fontFeatureSettings="tnum"
+                        android:includeFontPadding="false"
+{extra}                        android:textColor="@color/clock_preview_hands"
+                        android:textSize="40sp" />
+                </FrameLayout>
 '''
 
 

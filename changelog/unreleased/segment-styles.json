@@ -1,0 +1,7 @@
+{
+  "bump": "minor",
+  "added": [
+    "Two seven-segment digital looks: LCD, slanted with the unlit segments showing faintly, and LED, upright.",
+    "LCD and LED colour presets: dark segments on grey-green, and red on black."
+  ]
+}

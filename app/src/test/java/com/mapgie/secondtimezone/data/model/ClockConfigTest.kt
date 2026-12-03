@@ -155,7 +155,7 @@ class ClockConfigTest {
         assertEquals(listOf("none", "date", "daydate"), DateDisplay.entries.map { it.id })
         assertEquals(listOf("none", "sunmoon", "twotone", "offset"), DayNightIndicator.entries.map { it.id })
         assertEquals(
-            listOf("clean", "thin", "bold", "condensed", "serif", "mono", "stacked"),
+            listOf("clean", "thin", "bold", "condensed", "serif", "mono", "stacked", "lcd", "led"),
             DigitalStyle.entries.map { it.id },
         )
     }

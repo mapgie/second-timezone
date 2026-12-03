@@ -243,6 +243,13 @@ enum class DigitalStyle(
     val colonEm: Float,
     /** Hours above minutes, no colon and no seconds. */
     val stacked: Boolean = false,
+    /**
+     * Seven-segment digits drawn by tools/generate_segment_fonts.py ([family] names the
+     * font resource). Their widths are exact, not estimates.
+     */
+    val segment: Boolean = false,
+    /** Unlit segments show faintly behind the time ("88:88"), as on an LCD. */
+    val ghost: Boolean = false,
 ) {
     CLEAN("clean", "Clean", "sans-serif", 0.58f, 0.30f),
     THIN("thin", "Thin", "sans-serif-thin", 0.58f, 0.30f),
@@ -250,7 +257,9 @@ enum class DigitalStyle(
     CONDENSED("condensed", "Condensed", "sans-serif-condensed", 0.52f, 0.27f),
     SERIF("serif", "Serif", "serif", 0.60f, 0.30f),
     MONO("mono", "Mono", "monospace", 0.62f, 0.62f),
-    STACKED("stacked", "Stacked", "sans-serif-black", 0.64f, 0.32f, stacked = true);
+    STACKED("stacked", "Stacked", "sans-serif-black", 0.64f, 0.32f, stacked = true),
+    LCD("lcd", "LCD", "segment_lcd", 0.62f, 0.22f, segment = true, ghost = true),
+    LED("led", "LED", "segment_led", 0.62f, 0.22f, segment = true);
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
@@ -311,6 +320,8 @@ enum class ClockPalette(
     BLUSH   ("Blush",    0xFFF7E1DC.toInt(), 0xFF6B3A3F.toInt(), 0xFF4A2629.toInt(), 0xFF2F6E8E.toInt()),
     MONO    ("Mono",     0xFFFFFFFF.toInt(), 0xFF111111.toInt(), 0xFF111111.toInt(), 0xFF1F6FEB.toInt()),
     NOIR    ("Noir",     0xFF000000.toInt(), 0xFFEDEDED.toInt(), 0xFFFFFFFF.toInt(), 0xFFFF5A4E.toInt()),
+    LCD     ("LCD",      0xFFB7C2A0.toInt(), 0xFF2E3A28.toInt(), 0xFF1B2316.toInt(), 0xFF1B2316.toInt()),
+    LED     ("LED",      0xFF0A0A0A.toInt(), 0xFFE0584E.toInt(), 0xFFFF3B2F.toInt(), 0xFFFFB02E.toInt()),
 }
 
 /** Background opacity, 0..100, from an ARGB colour. */

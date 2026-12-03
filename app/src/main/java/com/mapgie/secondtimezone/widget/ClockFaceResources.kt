@@ -1,5 +1,7 @@
 package com.mapgie.secondtimezone.widget
 
+import android.content.Context
+import android.graphics.Typeface
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.LayoutRes
@@ -80,7 +82,16 @@ val DigitalStyle.layout: Int
         DigitalStyle.SERIF -> R.layout.widget_digital_serif
         DigitalStyle.MONO -> R.layout.widget_digital_mono
         DigitalStyle.STACKED -> R.layout.widget_digital_stacked
+        DigitalStyle.LCD -> R.layout.widget_digital_lcd
+        DigitalStyle.LED -> R.layout.widget_digital_led
     }
+
+/** The style's digits as a Typeface, for the in-app previews: a font resource or a system family. */
+fun DigitalStyle.typeface(context: Context): Typeface = when (this) {
+    DigitalStyle.LCD -> context.resources.getFont(R.font.segment_lcd)
+    DigitalStyle.LED -> context.resources.getFont(R.font.segment_led)
+    else -> Typeface.create(family, Typeface.NORMAL)
+}
 
 /** Background drawable for a shape, or null when the dial has none. */
 @get:DrawableRes

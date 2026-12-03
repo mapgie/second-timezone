@@ -57,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -122,6 +123,7 @@ fun ClockConfigScreen(
     val isNew by viewModel.isNew.collectAsState()
     val zones by viewModel.zones.collectAsState()
     var pickingZone by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     BackHandler(enabled = pickingZone) { pickingZone = false }
 
@@ -217,7 +219,7 @@ fun ClockConfigScreen(
                     options = LabelFont.entries,
                     selected = current.labelFont,
                     label = { it.label },
-                    family = { it.family },
+                    typeface = { Typeface.create(it.family, Typeface.NORMAL) },
                     onPick = { font -> viewModel.update { it.copy(labelFont = font) } },
                 )
             }
@@ -251,9 +253,12 @@ fun ClockConfigScreen(
                     options = DigitalStyle.entries,
                     selected = current.digitalStyle,
                     label = { it.label },
-                    family = { it.family },
+                    typeface = { it.typeface(context) },
                     onPick = { style -> viewModel.update { it.copy(digitalStyle = style) } },
                 )
+                if (current.digitalStyle.segment) {
+                    Hint("Try the LCD or LED colours under Colours.")
+                }
             }
 
             SectionHeader("Date")
@@ -357,7 +362,7 @@ fun ClockConfigScreen(
 }
 
 /**
- * A scrolling row of single-choice chips. With [family], each chip is written in its own
+ * A scrolling row of single-choice chips. With [typeface], each chip is written in its own
  * font, so the choice shows what it looks like.
  */
 @Composable
@@ -366,7 +371,7 @@ private fun <T> ChipRow(
     selected: T,
     label: (T) -> String,
     onPick: (T) -> Unit,
-    family: ((T) -> String)? = null,
+    typeface: ((T) -> Typeface)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -377,7 +382,7 @@ private fun <T> ChipRow(
     ) {
         options.forEach { option ->
             val isSelected = option == selected
-            val font = family?.let { f -> remember(option) { FontFamily(Typeface.create(f(option), Typeface.NORMAL)) } }
+            val font = typeface?.let { f -> remember(option) { FontFamily(f(option)) } }
             FilterChip(
                 selected = isSelected,
                 onClick = { onPick(option) },

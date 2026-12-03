@@ -120,3 +120,19 @@ internal const val STACKED_LINE_HEIGHT = 0.95f
 /** Height (dp) of the digits: one line, or two stacked lines. */
 fun digitalTimeHeightDp(layout: DigitalLayout, style: DigitalStyle): Float =
     if (style.stacked) 2 * STACKED_LINE_HEIGHT * layout.timeTextDp else layout.timeTextDp
+
+/**
+ * The unlit segments behind a segment display's time: every digit an 8, so the time
+ * written over it (end-aligned) lights some of them. Twelve-hour times leave the first
+ * digit dark before 10, as a real LCD does.
+ */
+fun segmentGhost(showSeconds: Boolean): String = if (showSeconds) "88:88:88" else "88:88"
+
+/** Share of the time's colour the unlit segments get over the background. */
+const val GHOST_ALPHA = 0.10f
+
+/** The unlit segments' colour: the time's colour, faint, so it reads on any background. */
+fun ghostColor(timeColor: Int): Int {
+    val a = Math.round(((timeColor ushr 24) and 0xFF) * GHOST_ALPHA)
+    return (a shl 24) or (timeColor and 0x00FFFFFF)
+}

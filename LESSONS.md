@@ -181,3 +181,6 @@ RemoteViews has no remotable way to set a typeface. For a short list of fonts on
 
 **Centre a group, not its parts: put what belongs together in one column**
 The digital face's label was a separate view lifted above a centred time-and-date block, so with the label on, the whole group sat high in the circle. Laying the label, time and date out in one centred column keeps the group centred whatever is shown, without arithmetic.
+
+**A custom-drawn display in a widget has to be a font, not views**
+Only the launcher can tick a widget's time, and it only ticks TextClock and AnalogClock. A seven-segment display built from segment views would need the app to redraw every minute, which needs exact alarms and wakes the phone. Drawing the segments as glyphs instead (`tools/generate_segment_fonts.py`, fontTools) and naming the font in the layout's `android:fontFamily="@font/..."` keeps the TextClock. Owning the font also makes its widths exact (every digit 0.62 em), so the sizing arithmetic needs no estimate. The unlit "88:88" is a plain TextView in the same font behind the end-aligned time.

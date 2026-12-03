@@ -32,6 +32,8 @@ import com.mapgie.secondtimezone.data.model.cityName
 import com.mapgie.secondtimezone.data.model.dateWindowFor
 import com.mapgie.secondtimezone.data.model.digitalLayoutFor
 import com.mapgie.secondtimezone.data.model.digitalPatterns
+import com.mapgie.secondtimezone.data.model.ghostColor
+import com.mapgie.secondtimezone.data.model.segmentGhost
 import java.util.Locale
 
 /**
@@ -241,6 +243,15 @@ object ClockRemoteViews {
         views.setTextColor(R.id.digital_date, config.markColor)
         views.setTextViewTextSize(R.id.digital_time, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
         views.setTextViewTextSize(R.id.digital_ampm, TypedValue.COMPLEX_UNIT_DIP, layout.ampmTextDp)
+
+        // Segment styles: the unlit segments behind the time, the same font and size.
+        val ghost = config.digitalStyle.ghost
+        views.setViewVisibility(R.id.digital_ghost, if (ghost) View.VISIBLE else View.GONE)
+        if (ghost) {
+            views.setTextViewText(R.id.digital_ghost, segmentGhost(config.secondsShown))
+            views.setTextColor(R.id.digital_ghost, ghostColor(config.handColor))
+            views.setTextViewTextSize(R.id.digital_ghost, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
+        }
 
         applyDigitalDateRow(views, config, layout, now)
         applyFaceLabel(views, config, faceLabel)

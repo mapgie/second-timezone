@@ -7,8 +7,8 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 - **Six faces:** Minimal, Classic, Bold, Numerals, Chronograph and Digital. Circle, rounded square or no background, with adjustable opacity.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, day and night colours, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
-- **Digital in seven looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits are sized to fill the background at any widget size.
-- **Colours:** seven presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
+- **Digital in nine looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked, and seven-segment LCD and LED), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits are sized to fill the background at any widget size.
+- **Colours:** nine presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
 - **Optional seconds**, per widget: a second hand, or seconds on the digital face.
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
@@ -30,6 +30,7 @@ Requires Android 12 (API 31) or later.
 | Day/night, time difference, refresh times | `data/model/DayNight.kt`, `widget/WidgetRefresh.kt` |
 | Digital sizing and patterns | `data/model/DigitalClock.kt` |
 | Digital layouts, one per style | `tools/generate_widget_layouts.py` → `res/layout/widget_digital_*.xml` |
+| Seven-segment fonts (LCD, LED) | `tools/generate_segment_fonts.py` → `res/font/segment_*.ttf` |
 | Timezone list, search, offset wording | `data/model/TimeZones.kt` |
 | Clock board on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
 | Live preview (same AnalogClock as the widget) | `ui/components/ClockPreview.kt` |

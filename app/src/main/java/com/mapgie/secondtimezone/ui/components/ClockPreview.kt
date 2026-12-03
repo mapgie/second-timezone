@@ -83,6 +83,9 @@ import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
 import com.mapgie.secondtimezone.data.model.subDialFor
 import com.mapgie.secondtimezone.widget.indicatorLook
+import com.mapgie.secondtimezone.widget.typeface
+import com.mapgie.secondtimezone.data.model.ghostColor
+import com.mapgie.secondtimezone.data.model.segmentGhost
 import java.time.Instant
 
 /**
@@ -341,7 +344,8 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
     val datePattern = remember { DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM") }
     val density = LocalDensity.current
     fun size(dp: Float) = with(density) { dp.dp.toSp() }
-    val digitFamily = remember(style) { FontFamily(Typeface.create(style.family, Typeface.NORMAL)) }
+    val context = LocalContext.current
+    val digitFamily = remember(style) { FontFamily(style.typeface(context)) }
     val digits = ComposeTextStyle(
         fontFamily = digitFamily,
         fontFeatureSettings = "tnum",
@@ -368,14 +372,26 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
             )
         }
         Row(verticalAlignment = if (style.stacked) Alignment.CenterVertically else Alignment.Bottom) {
-            Text(
-                text = DateFormat.format(timePattern, now).toString(),
-                color = Color(config.handColor),
-                fontSize = size(layout.timeTextDp),
-                style = digits,
-                textAlign = TextAlign.Center,
-                maxLines = if (style.stacked) 2 else 1,
-            )
+            // Segment styles: the time end-aligned over its unlit segments, as in the widget.
+            Box(contentAlignment = Alignment.CenterEnd) {
+                if (style.ghost) {
+                    Text(
+                        text = segmentGhost(config.secondsShown),
+                        color = Color(ghostColor(config.handColor)),
+                        fontSize = size(layout.timeTextDp),
+                        style = digits,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = DateFormat.format(timePattern, now).toString(),
+                    color = Color(config.handColor),
+                    fontSize = size(layout.timeTextDp),
+                    style = digits,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (style.stacked) 2 else 1,
+                )
+            }
             if (ampmPattern.isNotEmpty()) {
                 Spacer(Modifier.width(3.dp))
                 Text(
