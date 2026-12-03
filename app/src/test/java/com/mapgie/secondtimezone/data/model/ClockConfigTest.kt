@@ -105,13 +105,34 @@ class ClockConfigTest {
 
     @Test
     fun `face and shape ids are stable for storage`() {
-        assertEquals(listOf("minimal", "classic", "bold", "numerals", "chronograph"), ClockFace.entries.map { it.id })
+        assertEquals(listOf("minimal", "classic", "bold", "numerals", "chronograph", "daydate", "digital"), ClockFace.entries.map { it.id })
         assertEquals(listOf("circle", "rounded", "none"), DialShape.entries.map { it.id })
         assertNotNull(ClockFace.fromId("bold"))
     }
 
     @Test
-    fun `only the chronograph face has a date window`() {
-        assertEquals(listOf(ClockFace.CHRONOGRAPH), ClockFace.entries.filter { it.hasDateWindow })
+    fun `the chronograph and day-date faces have a date window, only day-date a weekday`() {
+        assertEquals(listOf(ClockFace.CHRONOGRAPH, ClockFace.DAY_DATE), ClockFace.entries.filter { it.hasDateWindow })
+        assertEquals(listOf(ClockFace.DAY_DATE), ClockFace.entries.filter { it.hasWeekday })
+    }
+
+    @Test
+    fun `label placement survives a round trip`() {
+        val c = ClockConfig(zoneId = "Asia/Tokyo", labelPlacement = LabelPlacement.ON_FACE)
+        assertEquals(LabelPlacement.ON_FACE, ClockConfig.decode(c.encode())!!.labelPlacement)
+    }
+
+    @Test
+    fun `a record from before label placement puts the label under the clock`() {
+        val old = "zone=Asia/Tokyo\nshowLabel=true"
+        assertEquals(LabelPlacement.BELOW, ClockConfig.decode(old)!!.labelPlacement)
+    }
+
+    @Test
+    fun `a label on the face takes no row under the clock`() {
+        val c = ClockConfig(zoneId = "Asia/Tokyo", labelPlacement = LabelPlacement.ON_FACE)
+        assertTrue(c.labelOnFace)
+        assertFalse(c.labelBelow)
+        assertFalse(c.copy(showLabel = false).labelOnFace)
     }
 }

@@ -24,6 +24,23 @@
             android:src="@drawable/clock_bg_circle"
             android:tint="@color/clock_preview_face" />
 
+        <!-- The label written on the face, when chosen. ClockRemoteViews sizes it and
+             lifts it above the centre per widget size. -->
+        <TextView
+            android:id="@+id/face_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/clock_preview_marks"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <AnalogClock
             android:id="@+id/clock"
             android:layout_width="match_parent"
@@ -35,28 +52,51 @@
             android:hand_hourTint="@color/clock_preview_hands"
             android:hand_minute="@drawable/clock_minute_classic"
             android:hand_minuteTint="@color/clock_preview_hands" />
-        <!-- Day of the month in the clock's timezone, for faces with a date window.
+        <!-- The date window for faces that have one: the day of the month, and on the
+             day-date face the weekday before it, both in the clock's timezone.
              ClockRemoteViews shows it and places it on the 3 o'clock radius per size. -->
-        <TextClock
-            android:id="@+id/date"
+        <LinearLayout
+            android:id="@+id/date_window"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:background="@drawable/clock_date_window"
-            android:fontFamily="sans-serif-medium"
-            android:format12Hour="d"
-            android:format24Hour="d"
             android:gravity="center"
             android:importantForAccessibility="no"
-            android:includeFontPadding="false"
-            android:minEms="2"
+            android:orientation="horizontal"
             android:paddingStart="2dp"
             android:paddingTop="1dp"
             android:paddingEnd="2dp"
             android:paddingBottom="1dp"
-            android:textColor="@color/clock_preview_marks"
-            android:textSize="10sp"
-            android:visibility="gone" />
+            android:visibility="gone">
+
+            <TextClock
+                android:id="@+id/window_day"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="3dp"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="EEE"
+                android:format24Hour="EEE"
+                android:includeFontPadding="false"
+                android:textAllCaps="true"
+                android:textColor="@color/clock_preview_marks"
+                android:textSize="10sp"
+                android:visibility="gone" />
+
+            <TextClock
+                android:id="@+id/date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="d"
+                android:format24Hour="d"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:minEms="2"
+                android:textColor="@color/clock_preview_marks"
+                android:textSize="10sp" />
+        </LinearLayout>
     </FrameLayout>
 
     <LinearLayout

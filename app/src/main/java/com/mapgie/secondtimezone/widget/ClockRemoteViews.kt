@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Bundle
+import android.text.format.DateFormat
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
@@ -14,8 +15,18 @@ import android.widget.RemoteViews
 import com.mapgie.secondtimezone.R
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.DateWindow
-import com.mapgie.secondtimezone.data.model.dateWindowFor
+import com.mapgie.secondtimezone.data.model.DigitalLayout
+import com.mapgie.secondtimezone.data.model.FaceLabel
+import com.mapgie.secondtimezone.data.model.dialSizeFor
+import com.mapgie.secondtimezone.data.model.faceLabelFor
+import com.mapgie.secondtimezone.data.model.isSunday
+import com.mapgie.secondtimezone.data.model.sundayRed
+import java.time.Instant
 import com.mapgie.secondtimezone.data.model.cityName
+import com.mapgie.secondtimezone.data.model.dateWindowFor
+import com.mapgie.secondtimezone.data.model.digitalLayoutFor
+import com.mapgie.secondtimezone.data.model.digitalPatterns
+import java.util.Locale
 
 /**
  * Builds a widget's views from its [ClockConfig].
@@ -23,29 +34,46 @@ import com.mapgie.secondtimezone.data.model.cityName
  * The clock is the platform AnalogClock, so the launcher ticks it: no alarms, no
  * redraws from this app, no battery cost. Its dial and hands are the generated
  * white vectors, coloured by tint lists, and its timezone is set by id, so it
- * follows daylight saving on its own.
+ * follows daylight saving on its own. The digital face is the same idea with TextClocks.
  */
 object ClockRemoteViews {
 
     /**
-     * The widget's views. For a face with a date window the result maps each size the
-     * launcher may show the widget at to its own views, so the date lands on the 3 o'clock
-     * radius at every size; the launcher picks the closest one itself.
+     * The widget's views. For a face with a date window, the digital face, or a label
+     * written on the face, the result maps each size the launcher may show the widget at
+     * to its own views, so the date lands on the 3 o'clock radius, the digits fill the
+     * background and the label sits in its place at every size; the launcher picks the
+     * closest one itself.
      */
     fun build(context: Context, appWidgetId: Int, config: ClockConfig, options: Bundle?): RemoteViews {
-        if (!config.face.hasDateWindow) return buildSized(context, appWidgetId, config, null)
-
         val fontScale = context.resources.configuration.fontScale
-        val sizes = widgetSizes(options)
-        if (sizes.size == 1) {
-            val s = sizes.first()
-            return buildSized(context, appWidgetId, config, dateWindowFor(s.width, s.height, config.showLabel, fontScale))
-        }
-        return RemoteViews(
-            sizes.associateWith { s ->
-                buildSized(context, appWidgetId, config, dateWindowFor(s.width, s.height, config.showLabel, fontScale))
+        return when {
+            config.face.isDigital -> {
+                val twelveHour = config.hourFormat.isTwelveHour(DateFormat.is24HourFormat(context))
+                perSize(options) { s ->
+                    val layout = digitalLayoutFor(
+                        s.width, s.height, config.labelBelow, fontScale, config.showSeconds, twelveHour,
+                    )
+                    val label = if (config.labelOnFace) faceLabelFor(layout) else null
+                    buildDigital(context, appWidgetId, config, layout, label)
+                }
             }
-        )
+            config.face.hasDateWindow || config.labelOnFace -> perSize(options) { s ->
+                val date = if (config.face.hasDateWindow) {
+                    dateWindowFor(s.width, s.height, config.labelBelow, fontScale, config.face.hasWeekday)
+                } else null
+                val label = if (config.labelOnFace) {
+                    faceLabelFor(dialSizeFor(s.width, s.height, config.labelBelow, fontScale))
+                } else null
+                buildSized(context, appWidgetId, config, date, label)
+            }
+            else -> buildSized(context, appWidgetId, config, null, null)
+        }
+    }
+
+    private fun perSize(options: Bundle?, build: (SizeF) -> RemoteViews): RemoteViews {
+        val sizes = widgetSizes(options)
+        return if (sizes.size == 1) build(sizes.first()) else RemoteViews(sizes.associateWith(build))
     }
 
     /** Sizes (dp) the launcher reports for this widget, newest API first. */
@@ -63,13 +91,19 @@ object ClockRemoteViews {
         return listOf(SizeF(minW.toFloat(), maxH.toFloat()), SizeF(maxW.toFloat(), minH.toFloat())).distinct()
     }
 
-    private fun buildSized(context: Context, appWidgetId: Int, config: ClockConfig, date: DateWindow?): RemoteViews {
+    private fun buildSized(
+        context: Context,
+        appWidgetId: Int,
+        config: ClockConfig,
+        date: DateWindow?,
+        faceLabel: FaceLabel?,
+    ): RemoteViews {
         // A separate layout for the second hand: the launcher re-applies an update to the
         // existing view when the layout id is unchanged, so a hand set once would linger
         // after the toggle is turned off. A different layout forces a fresh inflate.
         val layout = if (config.showSeconds) R.layout.widget_clock_seconds else R.layout.widget_clock
         val views = RemoteViews(context.packageName, layout)
-        val face = config.face.drawables
+        val face = checkNotNull(config.face.drawables) { "${config.face} has no hands" }
 
         views.setIcon(R.id.clock, "setDial", Icon.createWithResource(context, face.dial))
         views.setIcon(R.id.clock, "setHourHand", Icon.createWithResource(context, face.hour))
@@ -84,34 +118,117 @@ object ClockRemoteViews {
         views.setString(R.id.clock, "setTimeZone", config.zoneId)
 
         if (date != null) {
-            views.setViewVisibility(R.id.date, View.VISIBLE)
+            views.setViewVisibility(R.id.date_window, View.VISIBLE)
             views.setString(R.id.date, "setTimeZone", config.zoneId)
             views.setTextColor(R.id.date, config.markColor)
-            views.setColorStateList(R.id.date, "setBackgroundTintList", tint(config.markColor))
+            views.setColorStateList(R.id.date_window, "setBackgroundTintList", tint(config.markColor))
             views.setTextViewTextSize(R.id.date, TypedValue.COMPLEX_UNIT_DIP, date.textDp)
+            if (config.face.hasWeekday) {
+                views.setViewVisibility(R.id.window_day, View.VISIBLE)
+                views.setString(R.id.window_day, "setTimeZone", config.zoneId)
+                views.setTextViewTextSize(R.id.window_day, TypedValue.COMPLEX_UNIT_DIP, date.textDp)
+                // A TextClock cannot recolour itself at midnight, so SundayRefresh rebuilds
+                // the widget when Sunday starts and ends in this clock's timezone.
+                val sunday = isSunday(config.zoneId, Instant.now())
+                views.setTextColor(R.id.window_day, if (sunday) sundayRed(config.faceColor) else config.markColor)
+            } else {
+                views.setViewVisibility(R.id.window_day, View.GONE)
+            }
             // Centred on the dial, then pushed right along the 3 o'clock radius.
             // MARGIN_LEFT, not START: 3 o'clock is on the right in every language.
-            views.setViewLayoutMargin(R.id.date, RemoteViews.MARGIN_LEFT, date.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutMargin(R.id.date_window, RemoteViews.MARGIN_LEFT, date.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
         } else {
-            views.setViewVisibility(R.id.date, View.GONE)
+            views.setViewVisibility(R.id.date_window, View.GONE)
         }
 
+        applyFaceLabel(views, config, faceLabel)
+        applyCommon(context, views, appWidgetId, config)
+        return views
+    }
+
+    private fun buildDigital(
+        context: Context,
+        appWidgetId: Int,
+        config: ClockConfig,
+        layout: DigitalLayout,
+        faceLabel: FaceLabel?,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_digital)
+        val patterns = digitalPatterns(config.hourFormat, config.showSeconds)
+
+        views.setViewLayoutWidth(R.id.digital_box, layout.boxDp, TypedValue.COMPLEX_UNIT_DIP)
+        views.setViewLayoutHeight(R.id.digital_box, layout.boxDp, TypedValue.COMPLEX_UNIT_DIP)
+
+        // TextClock picks the 12- or 24-hour pattern from the phone's setting; a forced
+        // format puts the same pattern in both.
+        views.setCharSequence(R.id.digital_time, "setFormat12Hour", patterns.time12)
+        views.setCharSequence(R.id.digital_time, "setFormat24Hour", patterns.time24)
+        views.setCharSequence(R.id.digital_ampm, "setFormat12Hour", patterns.ampm12)
+        views.setCharSequence(R.id.digital_ampm, "setFormat24Hour", patterns.ampm24)
+        if (patterns.ampm12.isEmpty() && patterns.ampm24.isEmpty()) {
+            views.setViewVisibility(R.id.digital_ampm, View.GONE)
+        }
+        // "Thu 14 Dec" in the phone's language and order.
+        val datePattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM")
+        views.setCharSequence(R.id.digital_date, "setFormat12Hour", datePattern)
+        views.setCharSequence(R.id.digital_date, "setFormat24Hour", datePattern)
+
+        for (id in intArrayOf(R.id.digital_time, R.id.digital_ampm, R.id.digital_date)) {
+            views.setString(id, "setTimeZone", config.zoneId)
+        }
+        views.setTextColor(R.id.digital_time, config.handColor)
+        views.setTextColor(R.id.digital_ampm, config.markColor)
+        views.setTextColor(R.id.digital_date, config.markColor)
+        views.setTextViewTextSize(R.id.digital_time, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
+        views.setTextViewTextSize(R.id.digital_ampm, TypedValue.COMPLEX_UNIT_DIP, layout.ampmTextDp)
+        views.setTextViewTextSize(R.id.digital_date, TypedValue.COMPLEX_UNIT_DIP, layout.dateTextDp)
+
+        applyFaceLabel(views, config, faceLabel)
+        applyCommon(context, views, appWidgetId, config)
+        return views
+    }
+
+    /** The label written on the face, lifted above the centre; hidden when it would not fit. */
+    private fun applyFaceLabel(views: RemoteViews, config: ClockConfig, faceLabel: FaceLabel?) {
+        if (faceLabel == null) {
+            views.setViewVisibility(R.id.face_label, View.GONE)
+            return
+        }
+        views.setViewVisibility(R.id.face_label, View.VISIBLE)
+        views.setTextViewText(R.id.face_label, config.displayLabel)
+        views.setTextColor(R.id.face_label, config.markColor)
+        views.setTextViewTextSize(R.id.face_label, TypedValue.COMPLEX_UNIT_DIP, faceLabel.textDp)
+        // A fixed width with centred text: a long name ends in an ellipsis inside the dial.
+        views.setViewLayoutWidth(R.id.face_label, faceLabel.widthDp, TypedValue.COMPLEX_UNIT_DIP)
+        // FrameLayout centres the label, then a bottom margin lifts it by that much.
+        views.setViewLayoutMargin(R.id.face_label, RemoteViews.MARGIN_BOTTOM, faceLabel.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
+    }
+
+    /** Background, label pill, description and tap: the same on every face. */
+    private fun applyCommon(context: Context, views: RemoteViews, appWidgetId: Int, config: ClockConfig) {
         val background = config.shape.background
         if (background != null) {
             views.setViewVisibility(R.id.clock_bg, View.VISIBLE)
             views.setImageViewResource(R.id.clock_bg, background)
-            views.setColorStateList(R.id.clock_bg, "setImageTintList", tint(config.faceColor))
+            // Opacity goes through the view's image alpha, not the tint: a translucent tint
+            // on the vector background did not fade it on device.
+            views.setColorStateList(R.id.clock_bg, "setImageTintList", tint(opaque(config.faceColor)))
+            views.setInt(R.id.clock_bg, "setImageAlpha", Color.alpha(config.faceColor))
         } else {
             views.setViewVisibility(R.id.clock_bg, View.GONE)
         }
 
         val label = config.displayLabel
-        views.setViewVisibility(R.id.label_row, if (config.showLabel) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.label_row, if (config.labelBelow) View.VISIBLE else View.GONE)
         views.setTextViewText(R.id.label, label)
         views.setString(R.id.weekday, "setTimeZone", config.zoneId)
         views.setTextColor(R.id.label, config.markColor)
         views.setTextColor(R.id.label_separator, config.markColor)
         views.setTextColor(R.id.weekday, config.markColor)
+        // Faces that show the weekday themselves leave it out of the pill.
+        val pillWeekday = if (config.face.isDigital || config.face.hasWeekday) View.GONE else View.VISIBLE
+        views.setViewVisibility(R.id.label_separator, pillWeekday)
+        views.setViewVisibility(R.id.weekday, pillWeekday)
         // The label sits in a pill the colour of the dial, so it stays readable on any
         // wallpaper. With no dial background there is no pill either.
         val pill = if (background != null) config.faceColor else Color.TRANSPARENT
@@ -123,7 +240,6 @@ object ClockRemoteViews {
             context.getString(R.string.widget_content_description, place),
         )
         views.setOnClickPendingIntent(R.id.widget_root, editIntent(context, appWidgetId))
-        return views
     }
 
     /** Shown for a widget whose config is missing (placed but never configured). */
@@ -141,6 +257,8 @@ object ClockRemoteViews {
         )
 
     private fun tint(argb: Int) = ColorStateList.valueOf(argb)
+
+    private fun opaque(argb: Int) = argb or 0xFF000000.toInt()
 
     // RemoteViews accepts at most 16 sizes in one mapping.
     private const val MAX_SIZES = 16
