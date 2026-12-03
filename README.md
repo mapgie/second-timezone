@@ -4,11 +4,11 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Six faces:** Minimal, Classic, Bold, Numerals, Chronograph and Digital. Circle, rounded square or no background, with adjustable opacity.
+- **Nine faces:** Minimal, Classic, Bold, Numerals and Chronograph with hands; Digital, Stacked (hours over minutes), and seven-segment LCD and LED with digits. LCD and LED come in their own colours unless you have picked yours by hand. Circle, rounded square or no background, with adjustable opacity.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
 - **Fade to night colours.** Pick a second set of colours for the night and the face fades to them over the hour around 18:00 there, and back around 6:00. The background blends in steps; the hands and time switch once, to whichever set reads better.
-- **Digital in nine looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked, and seven-segment LCD and LED), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits. On a wide, short widget the weekday and AM/PM sit to the left of the time and the date to the right, like a wall clock.
+- **Digital in six fonts** (Clean, Thin, Bold, Condensed, Serif, Mono), and every digital face **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits. On a wide, short widget the weekday and AM/PM sit to the left of the time and the date to the right, like a wall clock.
 - **Colours:** nine presets, or pick your own for the background, markings, hands and second hand, by day and, if the clock fades, at night. The app tells you when the hands would be hard to read.
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
 - **Optional seconds**, per widget: a second hand, or seconds on the digital face.

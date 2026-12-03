@@ -229,7 +229,7 @@ fun digitalLayoutFor(
     fontScale: Float,
     twelveHour: Boolean,
 ): DigitalLayout = digitalLayoutFor(
-    widthDp, heightDp, config.labelBelow, fontScale, config.secondsShown, twelveHour, config.digitalStyle,
+    widthDp, heightDp, config.labelBelow, fontScale, config.secondsShown, twelveHour, config.digits,
     extras = DigitalExtras(
         weekday = config.showsWeekday,
         date = config.date != DateDisplay.NONE,

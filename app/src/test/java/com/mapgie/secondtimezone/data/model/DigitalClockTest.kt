@@ -166,7 +166,7 @@ class DigitalClockTest {
         val p = digitalPatterns(HourFormat.SYSTEM, showSeconds = true, style = DigitalStyle.STACKED)
         assertEquals("hh\nmm", p.time12)
         assertEquals("HH\nmm", p.time24)
-        assertFalse(ClockConfig(zoneId = "UTC", face = ClockFace.DIGITAL, digitalStyle = DigitalStyle.STACKED, showSeconds = true).secondsShown)
+        assertFalse(ClockConfig(zoneId = "UTC", face = ClockFace.STACKED, showSeconds = true).secondsShown)
     }
 
     @Test

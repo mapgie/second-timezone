@@ -51,7 +51,7 @@ val ClockFace.drawables: FaceDrawables?
             R.drawable.clock_dial_chronograph, R.drawable.clock_dial_chronograph_date, R.drawable.clock_hour_chronograph,
             R.drawable.clock_minute_chronograph, R.drawable.clock_second_chronograph,
         )
-        ClockFace.DIGITAL -> null
+        ClockFace.DIGITAL, ClockFace.STACKED, ClockFace.LCD, ClockFace.LED -> null
     }
 
 /** The layout view that writes the on-face label in this font (see widget_clock.xml). */

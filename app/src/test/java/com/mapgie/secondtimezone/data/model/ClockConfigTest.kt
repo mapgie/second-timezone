@@ -120,6 +120,73 @@ class ClockConfigTest {
     }
 
     @Test
+    fun `Stacked, LCD and LED are faces, each with its own digits`() {
+        assertEquals(DigitalStyle.STACKED, tokyo.copy(face = ClockFace.STACKED).digits)
+        assertEquals(DigitalStyle.LCD, tokyo.copy(face = ClockFace.LCD, digitalStyle = DigitalStyle.SERIF).digits)
+        assertEquals(DigitalStyle.LED, tokyo.copy(face = ClockFace.LED).digits)
+        assertTrue(listOf(ClockFace.STACKED, ClockFace.LCD, ClockFace.LED).all { it.isDigital })
+    }
+
+    @Test
+    fun `the Digital face draws in the font picked for it`() {
+        assertEquals(DigitalStyle.SERIF, tokyo.copy(face = ClockFace.DIGITAL, digitalStyle = DigitalStyle.SERIF).digits)
+    }
+
+    @Test
+    fun `the Digital face's fonts leave out the looks that are faces`() {
+        assertEquals(listOf("clean", "thin", "bold", "condensed", "serif", "mono"), DigitalStyle.fonts.map { it.id })
+    }
+
+    @Test
+    fun `a Digital clock in the LCD style becomes the LCD face`() {
+        val c = ClockConfig.decode("zone=UTC\nface=digital\ndate=date\ndigitalStyle=lcd")!!
+        assertEquals(ClockFace.LCD, c.face)
+        assertEquals(DigitalStyle.LCD, c.digits)
+        // Going back to Digital later starts from the default font.
+        assertEquals(DigitalStyle.CLEAN, c.digitalStyle)
+        assertEquals(DateDisplay.DATE, c.date)
+    }
+
+    @Test
+    fun `Digital clocks in the Stacked and LED styles become those faces`() {
+        assertEquals(ClockFace.STACKED, ClockConfig.decode("zone=UTC\nface=digital\ndigitalStyle=stacked")!!.face)
+        assertEquals(ClockFace.LED, ClockConfig.decode("zone=UTC\nface=digital\ndigitalStyle=led")!!.face)
+        assertEquals(ClockFace.DIGITAL, ClockConfig.decode("zone=UTC\nface=digital\ndigitalStyle=mono")!!.face)
+    }
+
+    @Test
+    fun `the new faces survive a round trip`() {
+        listOf(ClockFace.STACKED, ClockFace.LCD, ClockFace.LED).forEach { face ->
+            val c = tokyo.copy(face = face, digitalStyle = DigitalStyle.THIN)
+            assertEquals(c, ClockConfig.decode(c.encode()))
+        }
+    }
+
+    @Test
+    fun `picking the LCD or LED face brings its colours, keeping the background's opacity`() {
+        val paper = tokyo.withPalette(ClockPalette.PAPER).let { it.copy(faceColor = withOpacity(it.faceColor, 70)) }
+        val lcd = paper.withFace(ClockFace.LCD)
+        assertEquals(ClockFace.LCD, lcd.face)
+        assertEquals(ClockPalette.LCD, lcd.matchingPalette)
+        assertEquals(70, opacityPercent(lcd.faceColor))
+        assertEquals(ClockPalette.LED, paper.withFace(ClockFace.LED).matchingPalette)
+    }
+
+    @Test
+    fun `picking the LCD face keeps colours picked by hand`() {
+        val mine = tokyo.withPalette(ClockPalette.PAPER).copy(handColor = 0xFF00FF00.toInt())
+        assertEquals(mine.copy(face = ClockFace.LCD), mine.withFace(ClockFace.LCD))
+    }
+
+    @Test
+    fun `picking any other face keeps the colours`() {
+        val ocean = tokyo.withPalette(ClockPalette.OCEAN)
+        ClockFace.entries.filter { it.colours == null }.forEach { face ->
+            assertEquals(ocean.copy(face = face), ocean.withFace(face))
+        }
+    }
+
+    @Test
     fun `a hand-picked colour no longer matches any preset`() {
         assertNull(tokyo.withPalette(ClockPalette.OCEAN).copy(handColor = 0xFF00FF00.toInt()).matchingPalette)
     }
@@ -150,7 +217,10 @@ class ClockConfigTest {
 
     @Test
     fun `face and shape ids are stable for storage`() {
-        assertEquals(listOf("minimal", "classic", "bold", "numerals", "chronograph", "digital"), ClockFace.entries.map { it.id })
+        assertEquals(
+            listOf("minimal", "classic", "bold", "numerals", "chronograph", "digital", "stacked", "lcd", "led"),
+            ClockFace.entries.map { it.id },
+        )
         assertEquals(listOf("circle", "rounded", "none"), DialShape.entries.map { it.id })
         assertNotNull(ClockFace.fromId("bold"))
     }
@@ -168,12 +238,12 @@ class ClockConfigTest {
     fun `date, indicator and digital style survive a round trip`() {
         val c = ClockConfig(
             zoneId = "Asia/Tokyo", date = DateDisplay.DAY_DATE,
-            indicator = DayNightIndicator.OFFSET, digitalStyle = DigitalStyle.STACKED,
+            indicator = DayNightIndicator.OFFSET, digitalStyle = DigitalStyle.MONO,
         )
         val back = ClockConfig.decode(c.encode())!!
         assertEquals(DateDisplay.DAY_DATE, back.date)
         assertEquals(DayNightIndicator.OFFSET, back.indicator)
-        assertEquals(DigitalStyle.STACKED, back.digitalStyle)
+        assertEquals(DigitalStyle.MONO, back.digitalStyle)
     }
 
     @Test
