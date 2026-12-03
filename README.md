@@ -12,6 +12,7 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
 - **Optional seconds**, per widget: a second hand, or seconds on the digital face.
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
+- **A clock board in the app.** Open the app to see your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is.
 - **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm redraws a clock when something on it changes with the hour (Sunday turning red, day turning to night, a daylight-saving change), without waking the phone.
 
 Requires Android 12 (API 31) or later.
@@ -30,7 +31,7 @@ Requires Android 12 (API 31) or later.
 | Digital sizing and patterns | `data/model/DigitalClock.kt` |
 | Digital layouts, one per style | `tools/generate_widget_layouts.py` → `res/layout/widget_digital_*.xml` |
 | Timezone list, search, offset wording | `data/model/TimeZones.kt` |
-| Clocks list on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
+| Clock board on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
 | Live preview (same AnalogClock as the widget) | `ui/components/ClockPreview.kt` |
 | Face artwork | `tools/generate_clock_faces.py` → `res/drawable/clock_*.xml` |
 

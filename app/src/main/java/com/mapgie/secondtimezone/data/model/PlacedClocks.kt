@@ -26,3 +26,34 @@ fun placedClocks(placedIds: Collection<Int>, configs: Map<Int, ClockConfig>, at:
         )
     return sorted + unset.sorted().map { PlacedClock(it, null) }
 }
+
+/** The smallest side (dp) a clock is drawn at on the app's board. */
+const val BOARD_MIN_CLOCK_DP = 150f
+
+/** The largest side (dp) a clock is drawn at on the app's board, so one clock is not a wall. */
+const val BOARD_MAX_CLOCK_DP = 320f
+
+/**
+ * How many clocks sit side by side on the board in a row [widthDp] wide: as many as fit
+ * at [BOARD_MIN_CLOCK_DP], but never more than there are clocks, so one or two clocks
+ * are drawn large.
+ */
+fun boardColumns(widthDp: Float, clocks: Int): Int {
+    val fit = (widthDp / BOARD_MIN_CLOCK_DP).toInt().coerceAtLeast(1)
+    return clocks.coerceIn(1, fit)
+}
+
+/**
+ * The line under a clock on the board. It names the clock only when the clock itself
+ * doesn't show its label, adds the city when the label is something else, and ends with
+ * how far ahead or behind the phone the clock is.
+ */
+fun boardCaption(config: ClockConfig, local: ZoneId, at: Instant): String {
+    val city = cityName(config.zoneId)
+    val parts = buildList {
+        if (!config.showLabel) add(config.displayLabel)
+        if (config.displayLabel != city) add(city)
+        add(relativeOffsetLabel(ZoneId.of(config.zoneId), local, at))
+    }
+    return parts.joinToString(" · ")
+}
