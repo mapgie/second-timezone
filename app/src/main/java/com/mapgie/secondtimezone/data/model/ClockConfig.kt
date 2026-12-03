@@ -301,10 +301,13 @@ enum class LabelFont(val id: String, val label: String, val family: String) {
 }
 
 /** What sits behind the markings. */
-enum class DialShape(val id: String, val label: String) {
-    CIRCLE("circle", "Circle"),
-    ROUNDED("rounded", "Rounded square"),
-    NONE("none", "None");
+enum class DialShape(val id: String, val label: String, val digitalLabel: String) {
+    CIRCLE("circle", "Circle", "Pill"),
+    ROUNDED("rounded", "Rounded square", "Rounded"),
+    NONE("none", "None", "None");
+
+    /** What the choice draws on a face: the digital face's panel is a pill, not a circle. */
+    fun labelFor(face: ClockFace): String = if (face.isDigital) digitalLabel else label
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
