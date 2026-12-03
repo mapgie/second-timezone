@@ -2,23 +2,24 @@
 """
 Generates the seven-segment fonts for the LCD and LED digital styles:
 
-    app/src/main/res/font/segment_lcd.ttf   slanted, slimmer segments
-    app/src/main/res/font/segment_led.ttf   upright, heavier segments
+    app/src/main/res/font/segment_lcd.ttf
+    app/src/main/res/font/segment_led.ttf
 
 A widget's clock has to be a TextClock for the launcher to tick it, so the segments
 can't be views of their own: they are drawn here as the glyphs of a font instead. Each
-digit is the same seven hexagonal segments, lit or not. The fonts hold only 0-9, the
-colon and a space, which is all the time patterns produce.
+digit is the same seven segments, lit or not. The fonts hold only 0-9, the colon and a
+space, which is all the time patterns produce.
 
-Metrics are fixed so DigitalStyle in data/model/ClockConfig.kt can size the time
-exactly: every digit advances DIGIT_ADVANCE units and the colon COLON_ADVANCE, out of
-UNITS_PER_EM (0.62 em and 0.22 em).
+The advances are fixed so DigitalStyle in data/model/ClockConfig.kt can size the time
+exactly: its digitEm and colonEm are a style's advance and colon_advance over
+UNITS_PER_EM. Change them together.
 
 Needs fontTools (pip install fonttools). Run from the repo root:
     python3 tools/generate_segment_fonts.py
 """
 
 import math
+from dataclasses import dataclass
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
@@ -27,11 +28,8 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 OUT = Path(__file__).resolve().parent.parent / "app" / "src" / "main" / "res" / "font"
 
 UNITS_PER_EM = 1000
-DIGIT_ADVANCE = 620
-COLON_ADVANCE = 220
 HEIGHT = 700          # digit ink from the baseline to the top
-WIDTH = 480           # digit ink, before the slant
-ASCENT = 760          # line box: digits sit centred in it
+ASCENT = 760          # line box: the digits sit centred in it
 DESCENT = -60
 
 #      a
@@ -44,49 +42,71 @@ DIGITS = {
     "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg",
 }
 
+
+@dataclass(frozen=True)
+class Spec:
+    thickness: int        # segment stroke
+    gap: int              # clear space between neighbouring segments
+    width: int            # digit ink, outer edge to outer edge, before the slant
+    advance: int          # digit advance, the same for every digit
+    colon_advance: int
+    slant: float = 0.0    # degrees, leaning right
+    round_dots: bool = False
+
+
+# Digits about 0.57 as wide as they are tall, strokes about an eighth of the height and
+# narrow seams, like a real display. A "1" lights the right-hand segments of a full cell,
+# as on the real thing; the unlit segments drawn behind the time keep that from reading
+# as a gap.
 STYLES = {
-    # name: (segment thickness, gap between segments, slant in degrees)
-    "segment_lcd": (78, 10, 7.0),
-    "segment_led": (100, 14, 0.0),
+    # Calculator LCD: slimmer strokes, leaning, square colon.
+    "segment_lcd": Spec(thickness=84, gap=7, width=390, advance=520, colon_advance=200, slant=6.0),
+    # Bedside LED: heavier strokes, upright, round colon dots.
+    "segment_led": Spec(thickness=104, gap=9, width=410, advance=520, colon_advance=200, round_dots=True),
 }
 
 
-def hexagon_h(x0, x1, y, t, gap):
-    """A horizontal segment along y from corner x0 to corner x1, pointed at both ends."""
-    h = t / 2
-    return [(x0 + gap, y), (x0 + gap + h, y - h), (x1 - gap - h, y - h),
-            (x1 - gap, y), (x1 - gap - h, y + h), (x0 + gap + h, y + h)]
+def segments(s: Spec):
+    """The seven segments as polygons. Each is a bar along its centre line with 45-degree
+    ends, so neighbours meet in a thin diagonal seam [gap] wide and the outer corners
+    are bevelled, as on an LED or LCD."""
+    h = s.thickness / 2
+    left = (s.advance - s.width) / 2 + h
+    right = (s.advance + s.width) / 2 - h
+    top, mid, bottom = HEIGHT - h, HEIGHT / 2, h
+    # Pull each tip back so the seam between two tips is [gap] wide, measured square on.
+    g = s.gap / math.sqrt(2)
 
+    def horizontal(y, x0, x1):
+        return [(x0 + g, y), (x0 + g + h, y + h), (x1 - g - h, y + h),
+                (x1 - g, y), (x1 - g - h, y - h), (x0 + g + h, y - h)]
 
-def hexagon_v(x, y0, y1, t, gap):
-    """A vertical segment along x from corner y0 up to corner y1."""
-    h = t / 2
-    return [(x, y0 + gap), (x - h, y0 + gap + h), (x - h, y1 - gap - h),
-            (x, y1 - gap), (x + h, y1 - gap - h), (x + h, y0 + gap + h)]
+    def vertical(x, y0, y1):
+        return [(x, y0 + g), (x - h, y0 + g + h), (x - h, y1 - g - h),
+                (x, y1 - g), (x + h, y1 - g - h), (x + h, y0 + g + h)]
 
-
-def segments(t, gap):
-    left = (DIGIT_ADVANCE - WIDTH) / 2 + t / 2
-    right = (DIGIT_ADVANCE + WIDTH) / 2 - t / 2
-    top, mid, bottom = HEIGHT - t / 2, HEIGHT / 2, t / 2
     return {
-        "a": hexagon_h(left, right, top, t, gap),
-        "g": hexagon_h(left, right, mid, t, gap),
-        "d": hexagon_h(left, right, bottom, t, gap),
-        "f": hexagon_v(left, mid, top, t, gap),
-        "b": hexagon_v(right, mid, top, t, gap),
-        "e": hexagon_v(left, bottom, mid, t, gap),
-        "c": hexagon_v(right, bottom, mid, t, gap),
+        "a": horizontal(top, left, right),
+        "g": horizontal(mid, left, right),
+        "d": horizontal(bottom, left, right),
+        "f": vertical(left, mid, top),
+        "b": vertical(right, mid, top),
+        "e": vertical(left, bottom, mid),
+        "c": vertical(right, bottom, mid),
     }
 
 
-def colon_dots(t):
-    cx = COLON_ADVANCE / 2
-    side = t * 1.05
+def colon_dots(s: Spec):
+    cx = s.colon_advance / 2
+    r = s.thickness * 0.55
     dots = []
-    for cy in (HEIGHT * 0.28, HEIGHT * 0.72):
-        dots.append([(cx - side / 2, cy - side / 2), (cx - side / 2, cy + side / 2),
-                     (cx + side / 2, cy + side / 2), (cx + side / 2, cy - side / 2)])
+    for cy in (HEIGHT * 0.30, HEIGHT * 0.70):
+        if s.round_dots:
+            n = 24
+            dots.append([(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n))
+                         for i in range(n)])
+        else:
+            dots.append([(cx - r, cy - r), (cx - r, cy + r), (cx + r, cy + r), (cx + r, cy - r)])
     return dots
 
 
@@ -113,18 +133,18 @@ def glyph(contours):
     return pen.glyph()
 
 
-def build(name, t, gap, slant):
-    segs = segments(t, gap)
+def build(name: str, s: Spec, path: Path) -> Path:
+    segs = segments(s)
     glyphs = {".notdef": glyph([]), "space": glyph([])}
-    advances = {".notdef": DIGIT_ADVANCE, "space": DIGIT_ADVANCE}
+    advances = {".notdef": s.advance, "space": s.advance}
     cmap = {ord(" "): "space"}
     for d, lit in DIGITS.items():
         g = f"digit{d}"
-        glyphs[g] = glyph([slanted(segs[s], slant) for s in lit])
-        advances[g] = DIGIT_ADVANCE
+        glyphs[g] = glyph([slanted(segs[x], s.slant) for x in lit])
+        advances[g] = s.advance
         cmap[ord(d)] = g
-    glyphs["colon"] = glyph([slanted(c, slant) for c in colon_dots(t)])
-    advances["colon"] = COLON_ADVANCE
+    glyphs["colon"] = glyph([slanted(c, s.slant) for c in colon_dots(s)])
+    advances["colon"] = s.colon_advance
     cmap[ord(":")] = "colon"
 
     order = list(glyphs)
@@ -132,29 +152,28 @@ def build(name, t, gap, slant):
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap(cmap)
     fb.setupGlyf(glyphs)
+    glyf = fb.font["glyf"]
     metrics = {}
     for g in order:
-        xmin = getattr(glyphs[g], "xMin", 0) or 0
-        metrics[g] = (advances[g], xmin)
+        glyf[g].recalcBounds(glyf)
+        metrics[g] = (advances[g], getattr(glyf[g], "xMin", 0))
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
-    family = "Second Timezone " + name.split("_")[1].upper()
+    family = "Second Timezone " + name.split("_")[-1].upper()
     fb.setupNameTable({"familyName": family, "styleName": "Regular"})
     fb.setupOS2(
         sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0,
         usWinAscent=ASCENT, usWinDescent=-DESCENT, fsType=0,
     )
     fb.setupPost()
-    fb.font["head"].fontRevision = 1.0
-    path = OUT / f"{name}.ttf"
     fb.save(str(path))
     return path
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (t, gap, slant) in STYLES.items():
-        print("Wrote", build(name, t, gap, slant).relative_to(OUT.parent.parent.parent.parent.parent))
+    for name, spec in STYLES.items():
+        print("Wrote", build(name, spec, OUT / f"{name}.ttf"))
 
 
 if __name__ == "__main__":

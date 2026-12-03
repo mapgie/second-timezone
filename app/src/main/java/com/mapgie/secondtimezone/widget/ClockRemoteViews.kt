@@ -63,7 +63,7 @@ object ClockRemoteViews {
                     config.secondsShown, twelveHour, config.digitalStyle,
                 )
                 val label = if (config.labelOnFace) faceLabelFor(layout) else null
-                buildDigital(context, appWidgetId, config, layout, label, now)
+                buildDigital(context, appWidgetId, config, layout, label, twelveHour, now)
             }
         }
         val placed = config.hasDateWindow || config.labelOnFace || config.indicator != DayNightIndicator.NONE
@@ -211,6 +211,7 @@ object ClockRemoteViews {
         config: ClockConfig,
         layout: DigitalLayout,
         faceLabel: FaceLabel?,
+        twelveHour: Boolean,
         now: Instant,
     ): RemoteViews {
         // One layout per style: a widget cannot change a view's font.
@@ -245,11 +246,11 @@ object ClockRemoteViews {
         views.setTextViewTextSize(R.id.digital_ampm, TypedValue.COMPLEX_UNIT_DIP, layout.ampmTextDp)
 
         // Segment styles: the unlit segments behind the time, the same font and size.
-        val ghost = config.digitalStyle.ghost
-        views.setViewVisibility(R.id.digital_ghost, if (ghost) View.VISIBLE else View.GONE)
-        if (ghost) {
-            views.setTextViewText(R.id.digital_ghost, segmentGhost(config.secondsShown))
-            views.setTextColor(R.id.digital_ghost, ghostColor(config.handColor))
+        val style = config.digitalStyle
+        views.setViewVisibility(R.id.digital_ghost, if (style.ghost) View.VISIBLE else View.GONE)
+        if (style.ghost) {
+            views.setTextViewText(R.id.digital_ghost, segmentGhost(config.secondsShown, twelveHour))
+            views.setTextColor(R.id.digital_ghost, ghostColor(config.handColor, style.ghostAlpha))
             views.setTextViewTextSize(R.id.digital_ghost, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
         }
 

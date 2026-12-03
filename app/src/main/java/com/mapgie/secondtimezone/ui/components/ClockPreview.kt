@@ -376,8 +376,8 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
             Box(contentAlignment = Alignment.CenterEnd) {
                 if (style.ghost) {
                     Text(
-                        text = segmentGhost(config.secondsShown),
-                        color = Color(ghostColor(config.handColor)),
+                        text = segmentGhost(config.secondsShown, twelveHour),
+                        color = Color(ghostColor(config.handColor, style.ghostAlpha)),
                         fontSize = size(layout.timeTextDp),
                         style = digits,
                         maxLines = 1,

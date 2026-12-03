@@ -122,17 +122,18 @@ fun digitalTimeHeightDp(layout: DigitalLayout, style: DigitalStyle): Float =
     if (style.stacked) 2 * STACKED_LINE_HEIGHT * layout.timeTextDp else layout.timeTextDp
 
 /**
- * The unlit segments behind a segment display's time: every digit an 8, so the time
- * written over it (end-aligned) lights some of them. Twelve-hour times leave the first
- * digit dark before 10, as a real LCD does.
+ * The unlit segments behind a segment display's time, written in the same font so they
+ * line up under the end-aligned time. Each place shows every segment it could light: an 8,
+ * except a 12-hour clock's first place, which only ever shows a 1 (10 to 12), so it is
+ * a half digit, as on a real bedside clock.
  */
-fun segmentGhost(showSeconds: Boolean): String = if (showSeconds) "88:88:88" else "88:88"
+fun segmentGhost(showSeconds: Boolean, twelveHour: Boolean): String {
+    val hours = if (twelveHour) "18" else "88"
+    return if (showSeconds) "$hours:88:88" else "$hours:88"
+}
 
-/** Share of the time's colour the unlit segments get over the background. */
-const val GHOST_ALPHA = 0.10f
-
-/** The unlit segments' colour: the time's colour, faint, so it reads on any background. */
-fun ghostColor(timeColor: Int): Int {
-    val a = Math.round(((timeColor ushr 24) and 0xFF) * GHOST_ALPHA)
+/** The unlit segments' colour: the time's colour at [alpha], so it reads on any background. */
+fun ghostColor(timeColor: Int, alpha: Float): Int {
+    val a = Math.round(((timeColor ushr 24) and 0xFF) * alpha)
     return (a shl 24) or (timeColor and 0x00FFFFFF)
 }

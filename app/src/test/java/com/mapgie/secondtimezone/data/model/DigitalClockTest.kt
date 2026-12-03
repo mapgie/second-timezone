@@ -111,30 +111,43 @@ class DigitalClockTest {
     }
 
     @Test
-    fun `unlit segments cover every digit the time can light`() {
+    fun `unlit segments cover every digit a 24-hour time can light`() {
         for (seconds in listOf(false, true)) {
-            for (format in HourFormat.entries) {
-                val p = digitalPatterns(format, seconds, DigitalStyle.LCD)
-                for (pattern in listOf(p.time12, p.time24)) {
-                    // The widest time: a 12-hour "h" can still be two digits (10 to 12).
-                    val widest = pattern.replace("HH", "88").replace("h", "88")
-                        .replace("m", "8").replace("s", "8")
-                    assertEquals(widest, segmentGhost(seconds))
-                }
+            val p = digitalPatterns(HourFormat.H24, seconds, DigitalStyle.LCD)
+            val widest = p.time24.replace("H", "8").replace("m", "8").replace("s", "8")
+            assertEquals(widest, segmentGhost(seconds, twelveHour = false))
+        }
+    }
+
+    @Test
+    fun `a 12-hour display has a half digit that can only show 1`() {
+        assertEquals("18:88", segmentGhost(showSeconds = false, twelveHour = true))
+        assertEquals("18:88:88", segmentGhost(showSeconds = true, twelveHour = true))
+    }
+
+    @Test
+    fun `unlit segments are as wide as the widest time they sit behind`() {
+        for (seconds in listOf(false, true)) {
+            for (twelve in listOf(false, true)) {
+                val format = if (twelve) HourFormat.H12 else HourFormat.H24
+                val pattern = digitalPatterns(format, seconds, DigitalStyle.LED).time12
+                // The widest time has a two-digit hour ("12:00" or "23:00").
+                val widest = pattern.replace("HH", "88").replace("h", "88")
+                assertEquals(widest.length, segmentGhost(seconds, twelve).length)
             }
         }
     }
 
     @Test
     fun `unlit segments are a faint copy of the time colour`() {
-        val ghost = ghostColor(0xFF1B2316.toInt())
+        val ghost = ghostColor(0xFF1B2316.toInt(), 0.10f)
         assertEquals(0x1B2316, ghost and 0x00FFFFFF)
-        assertEquals(Math.round(255 * GHOST_ALPHA), ghost ushr 24)
+        assertEquals(Math.round(255 * 0.10f), ghost ushr 24)
     }
 
     @Test
-    fun `only the LCD shows unlit segments`() {
-        assertEquals(listOf(DigitalStyle.LCD), DigitalStyle.entries.filter { it.ghost })
-        assertTrue(DigitalStyle.entries.filter { it.ghost }.all { it.segment })
+    fun `both segment styles show their unlit segments and no other style does`() {
+        assertEquals(listOf(DigitalStyle.LCD, DigitalStyle.LED), DigitalStyle.entries.filter { it.ghost })
+        assertEquals(DigitalStyle.entries.filter { it.segment }, DigitalStyle.entries.filter { it.ghost })
     }
 }
