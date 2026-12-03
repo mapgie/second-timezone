@@ -12,14 +12,15 @@ import kotlinx.coroutines.launch
  * The clock widget. All it does is hand each widget its views; the launcher keeps time.
  * Updates happen on placement, on reconfigure, on resize, when the system asks
  * (updatePeriodMillis is 0, so that is after boot and app updates), and when the phone's
- * 12/24-hour setting or language changes, which the digital face is sized and worded for,
- * and when Sunday starts or ends for a day-date clock ([SundayRefresh]).
+ * 12/24-hour setting, timezone or language changes (the digital face is sized and worded
+ * for them, the time difference is measured from the phone's zone), and when a clock's
+ * look changes with the hour ([WidgetRefresh]).
  */
 class ClockWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_LOCALE_CHANGED, SundayRefresh.ACTION ->
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED, WidgetRefresh.ACTION ->
                 onUpdate(context, AppWidgetManager.getInstance(context), placedIds(context))
             else -> super.onReceive(context, intent)
         }
@@ -31,7 +32,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
         app.appScope.launch {
             try {
                 appWidgetIds.forEach { id -> render(context, manager, app.clockWidgetStore, id) }
-                SundayRefresh.schedule(context, app.clockWidgetStore)
+                WidgetRefresh.schedule(context, app.clockWidgetStore)
             } finally {
                 pending.finish()
             }
@@ -54,7 +55,7 @@ class ClockWidgetProvider : AppWidgetProvider() {
         app.appScope.launch {
             try {
                 app.clockWidgetStore.remove(appWidgetIds)
-                SundayRefresh.schedule(context, app.clockWidgetStore)
+                WidgetRefresh.schedule(context, app.clockWidgetStore)
             } finally {
                 pending.finish()
             }

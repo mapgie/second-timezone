@@ -7,6 +7,7 @@ Every face is four drawables, all on the same 200x200 viewport centred on
 the view and rotates the hands around that centre:
 
     clock_dial_<face>.xml      the markings (hands excluded)
+    clock_dial_<face>_date.xml the same, with 3 o'clock cleared for the date window
     clock_hour_<face>.xml      hour hand, pointing at 12
     clock_minute_<face>.xml    minute hand, pointing at 12, carries the centre cap
     clock_second_<face>.xml    second hand, pointing at 12, carries its own cap
@@ -140,21 +141,27 @@ def numeral_group(text: str, cx: float, cy: float, height: float, width: float) 
 
 # ── Faces ───────────────────────────────────────────────────────────────────
 
-def face_minimal():
+# Each face takes `date`: with it, the 3 o'clock marker is cut back so the date window
+# (DateWindow.kt: centre 46 to 56 units out, right edge within 77) has room.
+
+def face_minimal(date=False):
     dial = ""
     for h in range(12):
         x, y = polar(82, h * 30)
-        dial += fill(circle_d(x, y, 5.0 if h % 3 == 0 else 2.8))
+        big = h % 3 == 0 and not (date and h == 3)
+        dial += fill(circle_d(x, y, 5.0 if big else 2.8))
     hour = bar_hand(46, 7)
     minute = bar_hand(70, 4.5) + fill(circle_d(C, C, 6))
     second = stroke(f"M{f(C)},{f(C + 16)}L{f(C)},{f(C - 80)}", 1.6) + fill(circle_d(C, C, 3.2))
     return dial, hour, minute, second
 
 
-def face_classic():
+def face_classic(date=False):
     dial = ""
     for m in range(60):
-        if m % 5 == 0:
+        if date and m == 15:
+            dial += stroke(radial_line(84, 89, m * 6), 3.6, "butt")
+        elif m % 5 == 0:
             dial += stroke(radial_line(73, 89, m * 6), 3.6, "butt")
         else:
             dial += stroke(radial_line(84, 89, m * 6), 1.2, "butt")
@@ -167,10 +174,12 @@ def face_classic():
     return dial, hour, minute, second
 
 
-def face_bold():
+def face_bold(date=False):
     dial = ""
     for h in range(12):
-        if h % 3 == 0:
+        if date and h == 3:
+            dial += stroke(radial_line(79, 86, h * 30), 11, "butt")
+        elif h % 3 == 0:
             dial += stroke(radial_line(62, 86, h * 30), 11, "butt")
         else:
             dial += stroke(radial_line(72, 86, h * 30), 5.5, "butt")
@@ -183,10 +192,15 @@ def face_bold():
     return dial, hour, minute, second
 
 
-def face_numerals():
+def face_numerals(date=False):
     dial = ""
     dial += numeral_group("12", C, 26, 22, 3.2)
-    dial += numeral_group("3", 172, C, 22, 3.2)
+    if date:
+        # The window takes the 3's place, as on a watch; a small dot keeps the hour.
+        x, y = polar(84, 90)
+        dial += fill(circle_d(x, y, 2.6))
+    else:
+        dial += numeral_group("3", 172, C, 22, 3.2)
     dial += numeral_group("6", C, 174, 22, 3.2)
     dial += numeral_group("9", 28, C, 22, 3.2)
     for h in range(12):
@@ -205,9 +219,9 @@ def face_numerals():
     return dial, hour, minute, second
 
 
-def face_chronograph():
-    """Sports-chronograph dial: quarter-second track, baton indices, and an empty
-    3 o'clock where the widget puts a live date window (widget/ClockRemoteViews.kt)."""
+def face_chronograph(date=False):
+    """Sports-chronograph dial: quarter-second track and baton indices. With the date,
+    3 o'clock is left nearly empty for the live date window (widget/ClockRemoteViews.kt)."""
     dial = stroke(circle_d(C, C, 92), 0.6)
     # Quarter-second track: 240 divisions, longer every second, none on the hours.
     for i in range(240):
@@ -221,7 +235,7 @@ def face_chronograph():
         if h == 0:
             for dx in (-3.2, 3.2):
                 dial += stroke(f"M{f(C + dx)},{f(C - 64)}L{f(C + dx)},{f(C - 84)}", 3.4, "butt")
-        elif h == 3:
+        elif h == 3 and date:
             # The date window sits here; a short index keeps the hour readable.
             dial += stroke(radial_line(80, 84, 90), 3.4, "butt")
         else:
@@ -237,28 +251,12 @@ def face_chronograph():
     return dial, hour, minute, second
 
 
-def face_daydate():
-    """Classic dial with a day-and-date window ("SUN 14") at 3 o'clock, laid over by
-    the widget (widget/ClockRemoteViews.kt). The 3 o'clock index is cut short for it."""
-    dial = ""
-    for m in range(60):
-        if m == 15:
-            dial += stroke(radial_line(84, 89, m * 6), 3.6, "butt")
-        elif m % 5 == 0:
-            dial += stroke(radial_line(73, 89, m * 6), 3.6, "butt")
-        else:
-            dial += stroke(radial_line(84, 89, m * 6), 1.2, "butt")
-    _, hour, minute, second = face_classic()
-    return dial, hour, minute, second
-
-
 FACES = {
     "minimal": face_minimal,
     "classic": face_classic,
     "bold": face_bold,
     "numerals": face_numerals,
     "chronograph": face_chronograph,
-    "daydate": face_daydate,
 }
 
 
@@ -349,15 +347,73 @@ def write_icon():
     return ["ic_launcher_foreground.xml", "ic_launcher_monochrome.xml", "ic_launcher_background.xml"]
 
 
+# ── Day/night sub-dial ──────────────────────────────────────────────────────
+# Small drawables on a 48-unit viewport, tinted by the widget: a ring or a filled disc
+# behind, and a sun or moon on top (widget/ClockRemoteViews.kt, DayNight.kt).
+
+def small_vector(body: str) -> str:
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        + HEADER
+        + '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:width="48dp"\n'
+        '    android:height="48dp"\n'
+        '    android:viewportWidth="48"\n'
+        '    android:viewportHeight="48">\n'
+        + body
+        + "</vector>\n"
+    )
+
+
+def sun() -> str:
+    body = fill(circle_d(24, 24, 9))
+    for i in range(8):
+        a = math.radians(i * 45)
+        x1, y1 = 24 + 13.5 * math.sin(a), 24 - 13.5 * math.cos(a)
+        x2, y2 = 24 + 20 * math.sin(a), 24 - 20 * math.cos(a)
+        body += stroke(f"M{f(x1)},{f(y1)}L{f(x2)},{f(y2)}", 3.4)
+    return body
+
+
+def moon() -> str:
+    """A crescent: the disc of radius 18 at (24, 24) less a disc of radius 15 at (32, 17)."""
+    (ax, ay, ar), (bx, by, br) = (24.0, 24.0, 18.0), (32.0, 17.0, 15.0)
+    d = math.hypot(bx - ax, by - ay)
+    a = (ar * ar - br * br + d * d) / (2 * d)
+    h = math.sqrt(ar * ar - a * a)
+    mx, my = ax + a * (bx - ax) / d, ay + a * (by - ay) / d
+    p1 = (mx + h * (by - ay) / d, my - h * (bx - ax) / d)
+    p2 = (mx - h * (by - ay) / d, my + h * (bx - ax) / d)
+    # Outer arc the long way round, then the inner arc back.
+    return fill(
+        f"M{f(p1[0])},{f(p1[1])}"
+        f"A{f(ar)},{f(ar)} 0 1,0 {f(p2[0])},{f(p2[1])}"
+        f"A{f(br)},{f(br)} 0 0,1 {f(p1[0])},{f(p1[1])}Z"
+    )
+
+
+INDICATORS = {
+    "indicator_sun": sun,
+    "indicator_moon": moon,
+    "indicator_ring": lambda: stroke(circle_d(24, 24, 22.5), 2.2),
+    "indicator_disc": lambda: fill(circle_d(24, 24, 24)),
+}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     written = []
     for face, build in FACES.items():
         dial, hour, minute, second = build()
-        for part, body in (("dial", dial), ("hour", hour), ("minute", minute), ("second", second)):
-            name = f"clock_{part}_{face}.xml"
+        dated = build(date=True)[0]
+        for part, body in (("dial", dial), ("dial", dated), ("hour", hour), ("minute", minute), ("second", second)):
+            suffix = "_date" if body is dated and part == "dial" else ""
+            name = f"clock_{part}_{face}{suffix}.xml"
             (OUT / name).write_text(vector(body))
             written.append(name)
+    for name, build in INDICATORS.items():
+        (OUT / f"{name}.xml").write_text(small_vector(build()))
+        written.append(f"{name}.xml")
     for name, body in BACKGROUNDS.items():
         (OUT / f"{name}.xml").write_text(vector(body))
         written.append(f"{name}.xml")

@@ -4,13 +4,16 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Seven faces:** Minimal, Classic, Bold, Numerals, Chronograph with a live date window, Day-date with the weekday beside the date (Sunday in red), and Digital, with the date underneath. Circle, rounded square or no background, with adjustable opacity.
-- **Digital in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits are sized to fill the background at any widget size.
-- **Colours:** seven presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
+- **Six faces:** Minimal, Classic, Bold, Numerals, Chronograph and Digital. Circle, rounded square or no background, with adjustable opacity.
+- **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
+- **Day or night there, at a glance:** a sun or moon, day and night colours, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
+- **Digital in nine looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked, and seven-segment LCD and LED), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits are sized to fill the background at any widget size.
+- **Colours:** nine presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
 - **Optional seconds**, per widget: a second hand, or seconds on the digital face.
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
-- **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm turns a day-date clock's Sunday red and back, twice a week, without waking the phone.
+- **A clock board in the app.** Open the app to see your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is.
+- **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm redraws a clock when something on it changes with the hour (Sunday turning red, day turning to night, a daylight-saving change), without waking the phone.
 
 Requires Android 12 (API 31) or later.
 
@@ -24,14 +27,18 @@ Requires Android 12 (API 31) or later.
 | Per-widget storage (DataStore) | `widget/ClockWidgetStore.kt` |
 | Settings model, presets, contrast | `data/model/ClockConfig.kt` |
 | Date window placement per widget size | `data/model/DateWindow.kt` |
+| Day/night, time difference, refresh times | `data/model/DayNight.kt`, `widget/WidgetRefresh.kt` |
+| Digital sizing and patterns | `data/model/DigitalClock.kt` |
+| Digital layouts, one per style | `tools/generate_widget_layouts.py` → `res/layout/widget_digital_*.xml` |
+| Seven-segment fonts (LCD, LED) | `tools/generate_segment_fonts.py` → `res/font/segment_*.ttf` |
 | Timezone list, search, offset wording | `data/model/TimeZones.kt` |
-| Clocks list on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
+| Clock board on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
 | Live preview (same AnalogClock as the widget) | `ui/components/ClockPreview.kt` |
 | Face artwork | `tools/generate_clock_faces.py` → `res/drawable/clock_*.xml` |
 
 ### Adding a face
 
-1. Add a function to `tools/generate_clock_faces.py` returning the dial, hour, minute and second paths, and register it in `FACES`.
+1. Add a function to `tools/generate_clock_faces.py` returning the dial, hour, minute and second paths, and register it in `FACES`. It takes `date`: with it, clear 3 o'clock for the date window.
 2. Run `python3 tools/generate_clock_faces.py`.
 3. Add the face to `ClockFace` (`data/model/ClockConfig.kt`) and its drawables to `widget/ClockFaceResources.kt`.
 

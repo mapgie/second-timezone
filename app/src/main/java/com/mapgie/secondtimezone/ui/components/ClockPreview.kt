@@ -2,6 +2,7 @@
 
 package com.mapgie.secondtimezone.ui.components
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Icon
 import android.graphics.Typeface
@@ -72,10 +73,25 @@ import com.mapgie.secondtimezone.widget.drawables
 import java.time.ZonedDateTime
 import java.time.format.TextStyle
 import java.util.Locale
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon as MaterialIcon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.foundation.layout.size
+import com.mapgie.secondtimezone.R
+import com.mapgie.secondtimezone.data.model.DateDisplay
+import com.mapgie.secondtimezone.data.model.DayNightIndicator
+import com.mapgie.secondtimezone.data.model.subDialFor
+import com.mapgie.secondtimezone.widget.indicatorLook
+import com.mapgie.secondtimezone.widget.typeface
+import com.mapgie.secondtimezone.data.model.ghostColor
+import com.mapgie.secondtimezone.data.model.segmentGhost
+import java.time.Instant
 
 /**
  * A live preview of a clock widget: the same platform AnalogClock, drawables and tints
- * the launcher shows, plus the label pill. Ticks on its own. The digital face is drawn
+ * the launcher shows, with the label, date window and day/night sub-dial placed by the
+ * same arithmetic, plus the label pill. Ticks on its own. The digital face is drawn
  * with Compose text at the sizes the widget would use.
  */
 @Composable
@@ -99,94 +115,20 @@ fun ClockPreview(
             contentAlignment = Alignment.Center,
         ) {
             val clockSize = maxWidth
+            // Same geometry as the widget: a square clock area of this size, no label inside it.
+            val area = clockSize.value + 2 * WIDGET_PADDING_DP
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    FrameLayout(context).apply {
-                        addView(
-                            ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE },
-                            FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
-                        )
-                        // The label on the face sits under the hands, as in the widget.
-                        addView(
-                            TextView(context).apply {
-                                gravity = Gravity.CENTER
-                                maxLines = 1
-                                ellipsize = TextUtils.TruncateAt.END
-                                includeFontPadding = false
-                            },
-                            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER),
-                        )
-                        addView(AnalogClock(context), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-                    }
-                },
-                update = { frame ->
-                    val bg = frame.getChildAt(0) as ImageView
-                    val faceLabel = frame.getChildAt(1) as TextView
-                    val clock = frame.getChildAt(2) as AnalogClock
-                    val ctx = frame.context
-                    val face = config.face.drawables
-
-                    val shape = config.shape.background
-                    if (shape != null) {
-                        bg.visibility = View.VISIBLE
-                        bg.setImageResource(shape)
-                        // As in the widget: opaque tint, opacity through the image alpha.
-                        bg.imageTintList = ColorStateList.valueOf(config.faceColor or 0xFF000000.toInt())
-                        bg.imageAlpha = android.graphics.Color.alpha(config.faceColor)
-                    } else {
-                        bg.visibility = View.GONE
-                    }
-
-                    val labelGeometry = when {
-                        !config.labelOnFace -> null
-                        face == null -> faceLabelFor(digitalLayoutOf(config, clockSize.value, is24 = DateFormat.is24HourFormat(ctx)))
-                        else -> faceLabelFor(clockSize.value)
-                    }
-                    if (labelGeometry != null) {
-                        val px = ctx.resources.displayMetrics.density
-                        faceLabel.visibility = View.VISIBLE
-                        faceLabel.text = config.displayLabel
-                        faceLabel.typeface = Typeface.create(config.labelFont.family, Typeface.NORMAL)
-                        faceLabel.setTextColor(config.markColor)
-                        faceLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, labelGeometry.textDp)
-                        faceLabel.layoutParams = (faceLabel.layoutParams as FrameLayout.LayoutParams).apply {
-                            width = (labelGeometry.widthDp * px).toInt()
-                        }
-                        faceLabel.translationY = -labelGeometry.offsetDp * px
-                    } else {
-                        faceLabel.visibility = View.GONE
-                    }
-
-                    if (face == null) {
-                        clock.visibility = View.GONE
-                        return@AndroidView
-                    }
-                    clock.visibility = View.VISIBLE
-                    clock.setDial(Icon.createWithResource(ctx, face.dial))
-                    clock.setHourHand(Icon.createWithResource(ctx, face.hour))
-                    clock.setMinuteHand(Icon.createWithResource(ctx, face.minute))
-                    clock.setSecondHand(
-                        if (config.showSeconds) Icon.createWithResource(ctx, face.second) else null
-                    )
-                    clock.dialTintList = ColorStateList.valueOf(config.markColor)
-                    clock.hourHandTintList = ColorStateList.valueOf(config.handColor)
-                    clock.minuteHandTintList = ColorStateList.valueOf(config.handColor)
-                    clock.secondHandTintList = ColorStateList.valueOf(config.secondColor)
-                    clock.timeZone = config.zoneId
-                },
+                factory = { context -> previewFrame(context) },
+                update = { frame -> updateFrame(frame, config, clockSize.value) },
             )
-            // Same geometry as the widget: a square clock area of this size, no label inside it.
-            val pad = 2 * WIDGET_PADDING_DP
             if (config.face.isDigital) {
                 val is24 = DateFormat.is24HourFormat(LocalContext.current)
                 DigitalPreview(config, digitalLayoutOf(config, clockSize.value, is24), config.hourFormat.isTwelveHour(is24))
             }
-            if (config.face.hasDateWindow) {
-                dateWindowFor(
-                    clockSize.value + pad, clockSize.value + pad,
-                    showLabel = false, fontScale = 1f, withWeekday = config.face.hasWeekday,
-                )?.let { DateWindowPreview(config, it) }
+            if (config.hasDateWindow) {
+                dateWindowFor(area, area, showLabel = false, fontScale = 1f, withWeekday = config.showsWeekday)
+                    ?.let { DateWindowPreview(config, it) }
             }
         }
 
@@ -204,12 +146,8 @@ fun ClockPreview(
             ) {
                 Row(horizontalArrangement = Arrangement.Center) {
                     Text(
-                        // Faces that show the weekday themselves leave it out here.
-                        text = if (config.face.isDigital || config.face.hasWeekday) {
-                            config.displayLabel
-                        } else {
-                            "${config.displayLabel} · $weekday"
-                        },
+                        // A clock that shows the weekday itself leaves it out here.
+                        text = if (config.showsWeekday) config.displayLabel else "${config.displayLabel} · $weekday",
                         color = Color(config.markColor),
                         style = MaterialTheme.typography.labelLarge,
                         maxLines = 1,
@@ -221,11 +159,138 @@ fun ClockPreview(
     }
 }
 
+// Children of the preview frame, bottom to top, as in widget_clock.xml.
+private const val BG = 0
+private const val FACE_LABEL = 1
+private const val SUB_BG = 2
+private const val SUB_ICON = 3
+private const val SUB_TEXT = 4
+private const val CLOCK = 5
+
+private fun previewFrame(context: Context) = FrameLayout(context).apply {
+    val centred = { FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER) }
+    addView(
+        ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE },
+        FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
+    )
+    addView(
+        TextView(context).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+        },
+        centred(),
+    )
+    addView(ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_XY }, centred())
+    addView(ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }, centred())
+    addView(
+        TextView(context).apply {
+            includeFontPadding = false
+            maxLines = 1
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        },
+        centred(),
+    )
+    addView(AnalogClock(context), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+}
+
+private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float) {
+    val ctx = frame.context
+    val px = ctx.resources.displayMetrics.density
+    val bg = frame.getChildAt(BG) as ImageView
+    val faceLabel = frame.getChildAt(FACE_LABEL) as TextView
+    val subBg = frame.getChildAt(SUB_BG) as ImageView
+    val subIcon = frame.getChildAt(SUB_ICON) as ImageView
+    val subText = frame.getChildAt(SUB_TEXT) as TextView
+    val clock = frame.getChildAt(CLOCK) as AnalogClock
+    val face = config.face.drawables
+
+    val shape = config.shape.background
+    if (shape != null) {
+        bg.visibility = View.VISIBLE
+        bg.setImageResource(shape)
+        // As in the widget: opaque tint, opacity through the image alpha.
+        bg.imageTintList = ColorStateList.valueOf(config.faceColor or 0xFF000000.toInt())
+        bg.imageAlpha = android.graphics.Color.alpha(config.faceColor)
+    } else {
+        bg.visibility = View.GONE
+    }
+
+    fun View.size(dp: Float) {
+        layoutParams = (layoutParams as FrameLayout.LayoutParams).apply {
+            width = (dp * px).toInt()
+            height = (dp * px).toInt()
+        }
+    }
+
+    // The digital face writes its label in its own column (DigitalPreview).
+    val label = if (config.labelOnFace && face != null) faceLabelFor(clockDp) else null
+    if (label != null) {
+        faceLabel.visibility = View.VISIBLE
+        faceLabel.text = config.displayLabel
+        faceLabel.typeface = Typeface.create(config.labelFont.family, Typeface.NORMAL)
+        faceLabel.setTextColor(config.markColor)
+        faceLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, label.textDp)
+        faceLabel.layoutParams = (faceLabel.layoutParams as FrameLayout.LayoutParams).apply {
+            width = (label.widthDp * px).toInt()
+        }
+        faceLabel.translationY = -label.offsetDp * px
+    } else {
+        faceLabel.visibility = View.GONE
+    }
+
+    val sub = if (face != null && config.indicator != DayNightIndicator.NONE) subDialFor(clockDp) else null
+    if (sub != null) {
+        val look = indicatorLook(config, Instant.now())
+        subBg.visibility = View.VISIBLE
+        subBg.setImageResource(if (look.filled) R.drawable.indicator_disc else R.drawable.indicator_ring)
+        subBg.imageTintList = ColorStateList.valueOf(look.background)
+        subBg.size(sub.diameterDp)
+        subBg.translationY = sub.offsetDp * px
+        if (look.text != null) {
+            subIcon.visibility = View.GONE
+            subText.visibility = View.VISIBLE
+            subText.text = look.text
+            subText.setTextColor(look.foreground)
+            subText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sub.textDp)
+            subText.translationY = sub.offsetDp * px
+        } else {
+            subText.visibility = View.GONE
+            subIcon.visibility = View.VISIBLE
+            subIcon.setImageResource(look.icon)
+            subIcon.imageTintList = ColorStateList.valueOf(look.foreground)
+            subIcon.size(sub.iconDp)
+            subIcon.translationY = sub.offsetDp * px
+        }
+    } else {
+        subBg.visibility = View.GONE
+        subIcon.visibility = View.GONE
+        subText.visibility = View.GONE
+    }
+
+    if (face == null) {
+        clock.visibility = View.GONE
+        return
+    }
+    clock.visibility = View.VISIBLE
+    clock.setDial(Icon.createWithResource(ctx, if (config.hasDateWindow) face.datedDial else face.dial))
+    clock.setHourHand(Icon.createWithResource(ctx, face.hour))
+    clock.setMinuteHand(Icon.createWithResource(ctx, face.minute))
+    clock.setSecondHand(if (config.secondsShown) Icon.createWithResource(ctx, face.second) else null)
+    clock.dialTintList = ColorStateList.valueOf(config.markColor)
+    clock.hourHandTintList = ColorStateList.valueOf(config.handColor)
+    clock.minuteHandTintList = ColorStateList.valueOf(config.handColor)
+    clock.secondHandTintList = ColorStateList.valueOf(config.secondColor)
+    clock.timeZone = config.zoneId
+}
+
 /** The digital face's sizes for a square clock area of [clockDp], no label row inside it. */
 private fun digitalLayoutOf(config: ClockConfig, clockDp: Float, is24: Boolean) = digitalLayoutFor(
     clockDp + 2 * WIDGET_PADDING_DP, clockDp + 2 * WIDGET_PADDING_DP,
     showLabel = false, fontScale = 1f,
-    showSeconds = config.showSeconds, twelveHour = config.hourFormat.isTwelveHour(is24),
+    showSeconds = config.secondsShown, twelveHour = config.hourFormat.isTwelveHour(is24),
+    style = config.digitalStyle,
 )
 
 @Composable
@@ -239,25 +304,26 @@ private fun DateWindowPreview(config: ClockConfig, window: DateWindow) {
         modifier = Modifier
             .offset(x = window.offsetDp.dp)
             .border(1.dp, Color(config.markColor), RoundedCornerShape(2.dp))
-            .padding(horizontal = 2.dp, vertical = 1.dp),
+            .padding(horizontal = window.sidePaddingDp.dp, vertical = 1.dp),
     ) {
-        if (config.face.hasWeekday && now != null) {
+        if (config.showsWeekday && now != null) {
             val sunday = now.dayOfWeek == java.time.DayOfWeek.SUNDAY
             Text(
                 text = now.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(Locale.getDefault()),
                 color = Color(if (sunday) sundayRed(config.faceColor) else config.markColor),
                 fontSize = textSize,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(end = 3.dp),
+                modifier = Modifier.padding(end = window.gapDp.dp),
             )
         }
+        val day = Modifier.let { if (config.showsWeekday) it else it.width(window.dayOnlyWidthDp.dp) }
         Text(
             text = now?.dayOfMonth?.toString().orEmpty(),
             color = Color(config.markColor),
             fontSize = textSize,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
-            modifier = Modifier.widthIn(min = (window.textDp * 1.4f).dp),
+            modifier = day,
         )
     }
 }
@@ -271,23 +337,61 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
             delay(1000 - System.currentTimeMillis() % 1000)
         }
     }
-    val patterns = digitalPatterns(config.hourFormat, config.showSeconds)
+    val style = config.digitalStyle
+    val patterns = digitalPatterns(config.hourFormat, config.secondsShown, style)
     val timePattern = if (twelveHour) patterns.time12 else patterns.time24
     val ampmPattern = if (twelveHour) patterns.ampm12 else patterns.ampm24
-    val datePattern = remember { DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEdMMM") }
+    val datePattern = remember { DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM") }
     val density = LocalDensity.current
     fun size(dp: Float) = with(density) { dp.dp.toSp() }
-    val digits = ComposeTextStyle(fontFamily = FontFamily.SansSerif, fontFeatureSettings = "tnum")
+    val context = LocalContext.current
+    val digitFamily = remember(style) { FontFamily(style.typeface(context)) }
+    val digits = ComposeTextStyle(
+        fontFamily = digitFamily,
+        fontFeatureSettings = "tnum",
+        lineHeight = if (style.stacked) size(layout.timeTextDp * STACKED_LINE_HEIGHT_PREVIEW) else TextUnit.Unspecified,
+    )
+    val label = if (config.labelOnFace) faceLabelFor(layout) else null
+    val nowInstant = Instant.ofEpochMilli(now.timeInMillis)
 
+    // One centred column, as in the widget: label, time, date line.
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        if (label != null) {
+            val labelFamily = remember(config.labelFont) { FontFamily(Typeface.create(config.labelFont.family, Typeface.NORMAL)) }
             Text(
-                text = DateFormat.format(timePattern, now).toString(),
-                color = Color(config.handColor),
-                fontSize = size(layout.timeTextDp),
-                style = digits,
+                text = config.displayLabel,
+                color = Color(config.markColor),
+                fontSize = size(label.textDp),
+                fontFamily = labelFamily,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .widthIn(max = label.widthDp.dp)
+                    .padding(bottom = label.offsetDp.dp),
             )
+        }
+        Row(verticalAlignment = if (style.stacked) Alignment.CenterVertically else Alignment.Bottom) {
+            // Segment styles: the time end-aligned over its unlit segments, as in the widget.
+            Box(contentAlignment = Alignment.CenterEnd) {
+                if (style.ghost) {
+                    Text(
+                        text = segmentGhost(config.secondsShown, twelveHour),
+                        color = Color(ghostColor(config.handColor, style.ghostAlpha)),
+                        fontSize = size(layout.timeTextDp),
+                        style = digits,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = DateFormat.format(timePattern, now).toString(),
+                    color = Color(config.handColor),
+                    fontSize = size(layout.timeTextDp),
+                    style = digits,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (style.stacked) 2 else 1,
+                )
+            }
             if (ampmPattern.isNotEmpty()) {
                 Spacer(Modifier.width(3.dp))
                 Text(
@@ -296,17 +400,62 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
                     fontSize = size(layout.ampmTextDp),
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    modifier = Modifier.padding(bottom = (layout.timeTextDp * 0.12f).dp),
+                    modifier = Modifier.padding(bottom = if (style.stacked) 0.dp else (layout.timeTextDp * 0.12f).dp),
                 )
             }
         }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = DateFormat.format(datePattern, now).toString(),
-            color = Color(config.markColor),
-            fontSize = size(layout.dateTextDp),
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
+        val hasDate = config.date != DateDisplay.NONE
+        val hasIndicator = config.indicator != DayNightIndicator.NONE
+        if (hasDate || hasIndicator) {
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (hasIndicator) {
+                    val look = indicatorLook(config, nowInstant)
+                    if (look.text != null) {
+                        Text(
+                            text = look.text,
+                            color = Color(look.foreground),
+                            fontSize = size(layout.dateTextDp),
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(end = 6.dp),
+                        )
+                    } else {
+                        val disc = if (look.filled) Color(look.background) else Color.Transparent
+                        MaterialIcon(
+                            painter = painterResource(look.icon),
+                            contentDescription = null,
+                            tint = Color(look.foreground),
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .size((layout.dateTextDp * 1.3f).dp)
+                                .background(disc, CircleShape)
+                                .padding(2.dp),
+                        )
+                    }
+                }
+                if (config.showsWeekday) {
+                    val sunday = now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+                    Text(
+                        text = DateFormat.format("EEE", now).toString(),
+                        color = Color(if (sunday) sundayRed(config.faceColor) else config.markColor),
+                        fontSize = size(layout.dateTextDp),
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(end = 4.dp),
+                    )
+                }
+                if (hasDate) {
+                    Text(
+                        text = DateFormat.format(datePattern, now).toString(),
+                        color = Color(config.markColor),
+                        fontSize = size(layout.dateTextDp),
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }
+
+/** Matches lineSpacingMultiplier 0.82 on the widget's stacked digits (about 0.95 of the size). */
+private const val STACKED_LINE_HEIGHT_PREVIEW = 0.95f

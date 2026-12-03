@@ -126,6 +126,44 @@
             android:textSize="12sp"
             android:visibility="gone" />
 
+        <!-- Day/night sub-dial at 6 o'clock, under the hands. ClockRemoteViews sizes it and
+             moves it down from the centre per widget size (DayNight.kt: subDialFor). -->
+        <FrameLayout
+            android:id="@+id/subdial"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/subdial_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/indicator_ring" />
+
+            <ImageView
+                android:id="@+id/subdial_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:scaleType="fitCenter"
+                android:src="@drawable/indicator_sun" />
+
+            <TextView
+                android:id="@+id/subdial_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/clock_preview_marks"
+                android:textSize="10sp"
+                android:visibility="gone" />
+        </FrameLayout>
+
         <AnalogClock
             android:id="@+id/clock"
             android:layout_width="match_parent"
@@ -139,8 +177,8 @@
             android:hand_minuteTint="@color/clock_preview_hands"
             android:hand_second="@drawable/clock_second_classic"
             android:hand_secondTint="@color/clock_preview_seconds" />
-        <!-- The date window for faces that have one: the day of the month, and on the
-             day-date face the weekday before it, both in the clock's timezone.
+        <!-- The date window, when the clock shows a date: the day of the month, and with
+             "Day and date" the weekday before it, both in the clock's timezone.
              ClockRemoteViews shows it and places it on the 3 o'clock radius per size. -->
         <LinearLayout
             android:id="@+id/date_window"
@@ -151,9 +189,7 @@
             android:gravity="center"
             android:importantForAccessibility="no"
             android:orientation="horizontal"
-            android:paddingStart="2dp"
             android:paddingTop="1dp"
-            android:paddingEnd="2dp"
             android:paddingBottom="1dp"
             android:visibility="gone">
 
@@ -161,7 +197,6 @@
                 android:id="@+id/window_day"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="3dp"
                 android:fontFamily="sans-serif-medium"
                 android:format12Hour="EEE"
                 android:format24Hour="EEE"
@@ -180,7 +215,6 @@
                 android:format24Hour="d"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:minEms="2"
                 android:textColor="@color/clock_preview_marks"
                 android:textSize="10sp" />
         </LinearLayout>

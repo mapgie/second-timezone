@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "changed": [
+    "The app now opens on a clock board: your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is. Tap a clock to change it."
+  ]
+}

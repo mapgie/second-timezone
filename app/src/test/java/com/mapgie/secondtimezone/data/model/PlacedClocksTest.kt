@@ -39,4 +39,48 @@ class PlacedClocksTest {
         val rows = placedClocks(listOf(1), mapOf(1 to tokyo, 7 to lisbon), at)
         assertEquals(listOf(1), rows.map { it.appWidgetId })
     }
+
+    @Test
+    fun `one clock on the board takes the whole row`() {
+        assertEquals(1, boardColumns(widthDp = 380f, clocks = 1))
+    }
+
+    @Test
+    fun `two clocks on a phone sit side by side`() {
+        assertEquals(2, boardColumns(widthDp = 380f, clocks = 2))
+    }
+
+    @Test
+    fun `a phone fits two clocks a row however many there are`() {
+        assertEquals(2, boardColumns(widthDp = 380f, clocks = 7))
+    }
+
+    @Test
+    fun `a wide screen fits more clocks a row`() {
+        assertEquals(5, boardColumns(widthDp = 800f, clocks = 9))
+    }
+
+    @Test
+    fun `a narrow screen still shows one clock a row`() {
+        assertEquals(1, boardColumns(widthDp = 120f, clocks = 3))
+    }
+
+    @Test
+    fun `caption leaves out a label the clock already shows`() {
+        val here = java.time.ZoneId.of("Europe/Lisbon")
+        assertEquals("9 hours ahead", boardCaption(tokyo, here, at))
+    }
+
+    @Test
+    fun `caption names a clock whose label is hidden`() {
+        val here = java.time.ZoneId.of("Europe/Lisbon")
+        assertEquals("Tokyo · 9 hours ahead", boardCaption(tokyo.copy(showLabel = false), here, at))
+    }
+
+    @Test
+    fun `caption adds the city to a custom label`() {
+        val here = java.time.ZoneId.of("Europe/Lisbon")
+        assertEquals("Tokyo · 9 hours ahead", boardCaption(tokyo.copy(label = "Kenji"), here, at))
+        assertEquals("Kenji · Tokyo · 9 hours ahead", boardCaption(tokyo.copy(label = "Kenji", showLabel = false), here, at))
+    }
 }
