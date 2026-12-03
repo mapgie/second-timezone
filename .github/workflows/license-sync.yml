@@ -1,0 +1,14 @@
+name: Licence screen sync check
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "gradle/libs.versions.toml"
+permissions:
+  contents: read
+jobs:
+  check:
+    uses: mapgie/android-Actions/.github/workflows/license-sync.yml@babf57d2f16a57796b284d433c37fa4a43accd90
+    with:
+      screen-file: LicensesScreen.kt
+      screen-path: app/src/main/java/com/mapgie/secondtimezone/ui/screens/licenses/LicensesScreen.kt

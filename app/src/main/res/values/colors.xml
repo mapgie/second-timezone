@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The "Paper" preset (ClockPalette.PAPER), used for the widget picker preview
+         and the moment before a new widget is configured. -->
+    <color name="clock_preview_face">#FFF4EFE6</color>
+    <color name="clock_preview_marks">#FF3A3632</color>
+    <color name="clock_preview_hands">#FF2B2826</color>
+    <color name="clock_preview_seconds">#FFC8553D</color>
+</resources>

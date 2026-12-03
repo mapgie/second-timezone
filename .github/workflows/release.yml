@@ -1,0 +1,16 @@
+name: Release
+
+# Run from Actions > Release > Run workflow. Consolidates changelog/unreleased/
+# fragments into CHANGELOG.md, bumps the version, pushes that to main, then
+# builds and publishes a GitHub Release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: mapgie/android-Actions/.github/workflows/release.yml@babf57d2f16a57796b284d433c37fa4a43accd90
+    with:
+      app-name: SecondTimezone

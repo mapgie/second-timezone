@@ -1,0 +1,53 @@
+# Second Timezone
+
+An Android home screen widget: an analogue clock for any timezone, with your choice of face and colours.
+
+- **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
+- **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
+- **Five faces:** Minimal, Classic, Bold, Numerals, and Chronograph with a live date window. Circle, rounded square or no background, with adjustable opacity.
+- **Colours:** seven presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
+- **Optional second hand**, per widget.
+- **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
+- **No battery cost.** The widget hosts the platform `AnalogClock`, which the launcher ticks. The app sets no alarms and needs no permissions.
+
+Requires Android 12 (API 31) or later.
+
+## How it works
+
+| Piece | Where |
+|---|---|
+| Widget provider | `widget/ClockWidgetProvider.kt` |
+| Building the widget's views | `widget/ClockRemoteViews.kt`, layouts `res/layout/widget_clock*.xml` |
+| Per-widget settings screen | `widget/ClockConfigActivity.kt`, `ClockConfigScreen.kt`, `ClockConfigViewModel.kt` |
+| Per-widget storage (DataStore) | `widget/ClockWidgetStore.kt` |
+| Settings model, presets, contrast | `data/model/ClockConfig.kt` |
+| Date window placement per widget size | `data/model/DateWindow.kt` |
+| Timezone list, search, offset wording | `data/model/TimeZones.kt` |
+| Clocks list on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
+| Live preview (same AnalogClock as the widget) | `ui/components/ClockPreview.kt` |
+| Face artwork | `tools/generate_clock_faces.py` → `res/drawable/clock_*.xml` |
+
+### Adding a face
+
+1. Add a function to `tools/generate_clock_faces.py` returning the dial, hour, minute and second paths, and register it in `FACES`.
+2. Run `python3 tools/generate_clock_faces.py`.
+3. Add the face to `ClockFace` (`data/model/ClockConfig.kt`) and its drawables to `widget/ClockFaceResources.kt`.
+
+Everything is drawn in white on a 200 x 200 viewport centred on (100, 100); colour comes from tints at runtime.
+
+## Building
+
+CI builds, tests and lints every PR (`.github/workflows/build.yml`, via the shared workflows in `mapgie/android-Actions`).
+
+```bash
+gradle assembleDebug
+gradle :app:test
+gradle :app:lintDebug
+python3 ../android-Actions/.github/actions/a11y-check/a11y_check.py
+```
+
+## Releasing
+
+Every PR that touches app code adds a fragment in `changelog/unreleased/` (see its README). Run the **Release** workflow to consolidate fragments into `CHANGELOG.md`, bump the version and publish a GitHub Release.
+
+Built from [Android-App-Template](https://github.com/mapgie/android-app-template).
