@@ -1,10 +1,13 @@
 package com.mapgie.secondtimezone.widget
 
+import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +70,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.ClockFace
+import com.mapgie.secondtimezone.data.model.HourFormat
+import com.mapgie.secondtimezone.data.model.LabelFont
+import com.mapgie.secondtimezone.data.model.LabelPlacement
+import androidx.compose.ui.text.font.FontFamily
 import com.mapgie.secondtimezone.data.model.ClockPalette
 import com.mapgie.secondtimezone.data.model.DialShape
 import com.mapgie.secondtimezone.data.model.ZoneChoice
@@ -91,6 +98,14 @@ private enum class ColorSlot(val label: String) {
     MARKS("Markings and label"),
     HANDS("Hands"),
     SECONDS("Second hand"),
+}
+
+/** The digital face has no hands or markings: its colours are the time and the rest. */
+private fun ColorSlot.labelFor(face: ClockFace): String = when {
+    !face.isDigital -> label
+    this == ColorSlot.MARKS -> "Date and label"
+    this == ColorSlot.HANDS -> "Time"
+    else -> label
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,14 +186,55 @@ fun ClockConfigScreen(
             Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 SwitchRow(
                     label = "Show label",
-                    supportingText = "The name and weekday under the clock",
+                    supportingText = "The clock's name, under it or on the face",
                     checked = current.showLabel,
                     onCheckedChange = { on -> viewModel.update { it.copy(showLabel = on) } },
                 )
             }
+            if (current.showLabel) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LabelPlacement.entries.forEach { placement ->
+                        val selected = current.labelPlacement == placement
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.update { it.copy(labelPlacement = placement) } },
+                            label = { Text(placement.label) },
+                            leadingIcon = if (selected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            } else null,
+                        )
+                    }
+                }
+            }
+            if (current.labelOnFace) {
+                LabelFontPicker(current.labelFont, onPick = { font -> viewModel.update { it.copy(labelFont = font) } })
+            }
 
             SectionHeader("Face")
             FacePicker(current, onPick = { face -> viewModel.update { it.copy(face = face) } })
+
+            if (current.face.isDigital) {
+                SectionHeader("Time format")
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HourFormat.entries.forEach { format ->
+                        val selected = current.hourFormat == format
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.update { it.copy(hourFormat = format) } },
+                            label = { Text(format.label) },
+                            leadingIcon = if (selected) {
+                                { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            } else null,
+                        )
+                    }
+                }
+            }
 
             SectionHeader("Background")
             Row(
@@ -227,10 +283,10 @@ fun ClockConfigScreen(
                 }
             })
 
-            SectionHeader("Second hand")
+            SectionHeader(if (current.face.isDigital) "Seconds" else "Second hand")
             Box(Modifier.padding(horizontal = 16.dp)) {
                 SwitchRow(
-                    label = "Show second hand",
+                    label = if (current.face.isDigital) "Show seconds" else "Show second hand",
                     supportingText = "Ticks once a second",
                     checked = current.showSeconds,
                     onCheckedChange = { on -> viewModel.update { it.copy(showSeconds = on) } },
@@ -247,6 +303,31 @@ fun ClockConfigScreen(
             ) {
                 Text(if (isNew) "Add clock" else "Save changes")
             }
+        }
+    }
+}
+
+/** Each chip is written in its own font, so the choice shows what it looks like. */
+@Composable
+private fun LabelFontPicker(selected: LabelFont, onPick: (LabelFont) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LabelFont.entries.forEach { font ->
+            val isSelected = font == selected
+            val family = remember(font) { FontFamily(Typeface.create(font.family, Typeface.NORMAL)) }
+            FilterChip(
+                selected = isSelected,
+                onClick = { onPick(font) },
+                label = { Text(font.label, fontFamily = family) },
+                leadingIcon = if (isSelected) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                } else null,
+            )
         }
     }
 }
@@ -367,13 +448,14 @@ private fun ZonePicker(
 
 @Composable
 private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
-    Row(
+    // Rows of three keep each preview big enough to tell the faces apart.
+    ClockFace.entries.chunked(3).forEach { row -> Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        ClockFace.entries.forEach { face ->
+        row.forEach { face ->
             val selected = config.face == face
             Column(
                 modifier = Modifier
@@ -404,7 +486,9 @@ private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
                 }
             }
         }
-    }
+        // Keep a short last row's cards the same width as the others.
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(4.dp)) }
+    } }
 }
 
 @Composable
@@ -486,8 +570,13 @@ private fun ContrastHint(config: ClockConfig) {
             Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(
-                "The hands may be hard to see on this background (contrast %.1f to 1). ".format(ratio) +
-                    "A lighter or darker hand colour will read better at a glance.",
+                if (config.face.isDigital) {
+                    "The time may be hard to see on this background (contrast %.1f to 1). ".format(ratio) +
+                        "A lighter or darker time colour will read better at a glance."
+                } else {
+                    "The hands may be hard to see on this background (contrast %.1f to 1). ".format(ratio) +
+                        "A lighter or darker hand colour will read better at a glance."
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -501,7 +590,7 @@ private fun ColorSlots(config: ClockConfig, onChange: (ColorSlot, Int) -> Unit) 
     val slots = ColorSlot.entries.filter { slot ->
         when (slot) {
             ColorSlot.FACE -> config.shape != DialShape.NONE
-            ColorSlot.SECONDS -> config.showSeconds
+            ColorSlot.SECONDS -> config.showSeconds && !config.face.isDigital
             else -> true
         }
     }
@@ -515,7 +604,7 @@ private fun ColorSlots(config: ClockConfig, onChange: (ColorSlot, Int) -> Unit) 
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(slot.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(slot.labelFor(config.face), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text(
                 "#%06X".format(argb and 0xFFFFFF),
                 style = MaterialTheme.typography.labelMedium,
@@ -528,14 +617,14 @@ private fun ColorSlots(config: ClockConfig, onChange: (ColorSlot, Int) -> Unit) 
                     .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                     .padding(2.dp)
                     .background(Color(argb or 0xFF000000.toInt()), CircleShape)
-                    .semantics { contentDescription = "${slot.label} colour" },
+                    .semantics { contentDescription = "${slot.labelFor(config.face)} colour" },
             )
         }
     }
 
     editing?.let { slot ->
         ColorPickerDialog(
-            label = slot.label,
+            label = slot.labelFor(config.face),
             currentArgb = slot.valueIn(config) or 0xFF000000.toInt(),
             onDismiss = { editing = null },
             onConfirm = { argb ->

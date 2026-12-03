@@ -237,12 +237,28 @@ def face_chronograph():
     return dial, hour, minute, second
 
 
+def face_daydate():
+    """Classic dial with a day-and-date window ("SUN 14") at 3 o'clock, laid over by
+    the widget (widget/ClockRemoteViews.kt). The 3 o'clock index is cut short for it."""
+    dial = ""
+    for m in range(60):
+        if m == 15:
+            dial += stroke(radial_line(84, 89, m * 6), 3.6, "butt")
+        elif m % 5 == 0:
+            dial += stroke(radial_line(73, 89, m * 6), 3.6, "butt")
+        else:
+            dial += stroke(radial_line(84, 89, m * 6), 1.2, "butt")
+    _, hour, minute, second = face_classic()
+    return dial, hour, minute, second
+
+
 FACES = {
     "minimal": face_minimal,
     "classic": face_classic,
     "bold": face_bold,
     "numerals": face_numerals,
     "chronograph": face_chronograph,
+    "daydate": face_daydate,
 }
 
 
@@ -257,6 +273,82 @@ BACKGROUNDS = {
 }
 
 
+# ── Launcher icon ───────────────────────────────────────────────────────────
+# An adaptive icon on its own 108-unit canvas (safe zone: a 66-unit circle in the
+# middle). A Paper dial on Midnight, hands at ten past ten, the Paper red second hand.
+
+ICON_BG = "#FF1C2230"
+ICON_FACE = "#FFF4EFE6"
+ICON_INK = "#FF2B2826"
+ICON_RED = "#FFC8553D"
+
+
+def icon_vector(body: str) -> str:
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        + HEADER
+        + '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:width="108dp"\n'
+        '    android:height="108dp"\n'
+        '    android:viewportWidth="108"\n'
+        '    android:viewportHeight="108">\n'
+        + body
+        + "</vector>\n"
+    )
+
+
+def coloured(path: str, colour: str) -> str:
+    return path.replace("#FFFFFFFF", colour)
+
+
+def icon_parts():
+    """(dial disc, markings and hands, second hand), drawn in white, in 108 units."""
+    # Reuse the 200-unit helpers: scale the clock into a 58-unit disc centred at 54.
+    scale = 58 / 200
+    offset = 54 - C * scale
+
+    def group(body: str) -> str:
+        return (
+            f'    <group android:translateX="{f(offset)}" android:translateY="{f(offset)}"'
+            f' android:scaleX="{f(scale)}" android:scaleY="{f(scale)}">\n'
+            + body
+            + "    </group>\n"
+        )
+
+    disc = group(fill(circle_d(C, C, 100)))
+    marks = ""
+    for h in range(12):
+        marks += stroke(radial_line(64 if h % 3 == 0 else 72, 84, h * 30), 9 if h % 3 == 0 else 6, "butt")
+
+    def rotated(body: str, deg: float) -> str:
+        return (
+            f'    <group android:rotation="{f(deg)}" android:pivotX="{f(C)}" android:pivotY="{f(C)}">\n'
+            + body
+            + "    </group>\n"
+        )
+
+    hands = rotated(bar_hand(46, 14), 10 * 30 + 4) + rotated(bar_hand(70, 10), 8 * 6) + fill(circle_d(C, C, 9))
+    second = rotated(stroke(f"M{f(C)},{f(C + 18)}L{f(C)},{f(C - 80)}", 4), 38 * 6) + fill(circle_d(C, C, 5))
+    return group, disc, marks + hands, second
+
+
+def write_icon():
+    group, disc, ink, second = icon_parts()
+    fg = coloured(disc, ICON_FACE) + group(coloured(ink, ICON_INK)) + group(coloured(second, ICON_RED))
+    (OUT / "ic_launcher_foreground.xml").write_text(icon_vector(fg))
+    # Themed icons (Android 13+) tint one layer: a ring with the hands and markings.
+    mono = group(stroke(circle_d(C, C, 92), 12)) + group(ink) + group(second)
+    (OUT / "ic_launcher_monochrome.xml").write_text(icon_vector(mono))
+    (OUT / "ic_launcher_background.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n' + HEADER
+        + '<shape xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:shape="rectangle">\n'
+        f'    <solid android:color="{ICON_BG}" />\n'
+        "</shape>\n"
+    )
+    return ["ic_launcher_foreground.xml", "ic_launcher_monochrome.xml", "ic_launcher_background.xml"]
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     written = []
@@ -269,6 +361,7 @@ def main():
     for name, body in BACKGROUNDS.items():
         (OUT / f"{name}.xml").write_text(vector(body))
         written.append(f"{name}.xml")
+    written += write_icon()
     print(f"Wrote {len(written)} drawables to {OUT}")
 
 

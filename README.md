@@ -1,14 +1,16 @@
 # Second Timezone
 
-An Android home screen widget: an analogue clock for any timezone, with your choice of face and colours.
+An Android home screen widget: an analogue or digital clock for any timezone, with your choice of face and colours.
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Five faces:** Minimal, Classic, Bold, Numerals, and Chronograph with a live date window. Circle, rounded square or no background, with adjustable opacity.
+- **Seven faces:** Minimal, Classic, Bold, Numerals, Chronograph with a live date window, Day-date with the weekday beside the date (Sunday in red), and Digital, with the date underneath. Circle, rounded square or no background, with adjustable opacity.
+- **Digital in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits are sized to fill the background at any widget size.
 - **Colours:** seven presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
-- **Optional second hand**, per widget.
+- **Label under the clock or written on the face** in one of seven fonts, or no label.
+- **Optional seconds**, per widget: a second hand, or seconds on the digital face.
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
-- **No battery cost.** The widget hosts the platform `AnalogClock`, which the launcher ticks. The app sets no alarms and needs no permissions.
+- **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm turns a day-date clock's Sunday red and back, twice a week, without waking the phone.
 
 Requires Android 12 (API 31) or later.
 
