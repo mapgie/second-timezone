@@ -79,9 +79,45 @@ class DigitalClockTest {
             for (style in DigitalStyle.entries) {
                 val l = digitalLayoutFor(w, h, false, 1f, false, twelveHour = false, style = style, faceLabel = true)
                 val label = faceLabelFor(l)
-                val content = digitalTimeHeightDp(l, style) + 2f + l.dateTextDp * 1.3f +
+                val beside = l.arrangement == DigitalArrangement.SIDES
+                val content = digitalTimeHeightDp(l, style) + (if (beside) 0f else 2f + l.dateTextDp * 1.3f) +
                     (label?.let { it.textDp * 1.3f + it.offsetDp } ?: 0f)
                 assertTrue("${w}x$h $style", content + 2 * 5f <= l.panelHeightDp + 0.01f)
+            }
+        }
+    }
+
+    private val everything = DigitalExtras(weekday = true, date = true, indicator = true)
+
+    @Test
+    fun `a wide, short widget puts the weekday and AM-PM beside the time`() {
+        val l = digitalLayoutFor(330f, 80f, false, 1f, false, twelveHour = true, style = DigitalStyle.LCD, extras = everything)
+        assertEquals(DigitalArrangement.SIDES, l.arrangement)
+    }
+
+    @Test
+    fun `a square widget keeps the date under the time`() {
+        val l = digitalLayoutFor(160f, 160f, false, 1f, false, twelveHour = true, style = DigitalStyle.LCD, extras = everything)
+        assertEquals(DigitalArrangement.BELOW, l.arrangement)
+    }
+
+    @Test
+    fun `with nothing to go beside it, the time stands alone`() {
+        val l = digitalLayoutFor(330f, 80f, false, 1f, false, twelveHour = false, style = DigitalStyle.LED, extras = DigitalExtras())
+        assertEquals(DigitalArrangement.BELOW, l.arrangement)
+    }
+
+    @Test
+    fun `the side columns and the digits fit across the panel`() {
+        for ((w, h) in sizes) {
+            for (style in DigitalStyle.entries) {
+                val l = digitalLayoutFor(w, h, false, 1f, false, twelveHour = true, style = style, extras = everything)
+                if (l.arrangement != DigitalArrangement.SIDES || l.timeTextDp <= 6f) continue
+                val digits = l.timeTextDp * timeWidthEm(false, style)
+                val columns = l.sideTextDp * (2.4f + 3.8f) + 2 * l.sideGapDp
+                assertTrue("${w}x$h $style", digits + columns + 2 * 5f <= l.panelWidthDp + 0.01f)
+                // Two lines of side text stand beside the digits without making the panel taller.
+                assertTrue("${w}x$h $style", 2 * l.sideTextDp * 1.3f <= l.panelHeightDp)
             }
         }
     }
@@ -96,7 +132,7 @@ class DigitalClockTest {
 
     @Test
     fun `the digits take most of the panel's height`() {
-        val l = digitalLayoutFor(320f, 75f, false, 1f, false, false, DigitalStyle.LED, dateLine = false)
+        val l = digitalLayoutFor(320f, 75f, false, 1f, false, false, DigitalStyle.LED, extras = DigitalExtras())
         assertTrue(digitalTimeHeightDp(l, DigitalStyle.LED) >= l.panelHeightDp * 0.6f)
     }
 

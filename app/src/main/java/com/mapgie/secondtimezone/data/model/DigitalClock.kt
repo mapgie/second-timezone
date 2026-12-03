@@ -35,6 +35,28 @@ fun digitalPatterns(
     }
 }
 
+/** Where the digital face puts the weekday, AM/PM, date and day/night indicator. */
+enum class DigitalArrangement {
+    /** AM/PM after the time; indicator, weekday and date on a line underneath. */
+    BELOW,
+    /**
+     * Beside the time, as on a bedside or wall clock: weekday over AM/PM on the left,
+     * indicator over date on the right. Chosen when it gives bigger digits, which is on a
+     * wide, short widget.
+     */
+    SIDES,
+}
+
+/** What the digital face shows besides the time. */
+data class DigitalExtras(
+    val weekday: Boolean = false,
+    val date: Boolean = false,
+    val indicator: Boolean = false,
+) {
+    /** The line under the time in [DigitalArrangement.BELOW] (the weekday comes with the date). */
+    val dateLine: Boolean get() = date || indicator
+}
+
 /**
  * Sizes (dp) for the digital face in one widget size. The time sits on a landscape panel
  * that fits around it, like the display of a bedside or wall clock, rather than in a square:
@@ -49,6 +71,11 @@ data class DigitalLayout(
     val timeTextDp: Float,
     val ampmTextDp: Float,
     val dateTextDp: Float,
+    val arrangement: DigitalArrangement = DigitalArrangement.BELOW,
+    /** Text in the side columns ([DigitalArrangement.SIDES]): weekday, AM/PM, date, offset. */
+    val sideTextDp: Float = dateTextDp,
+    /** Gap between a side column and the digits. */
+    val sideGapDp: Float = 0f,
 )
 
 private const val AMPM_EM = 1.45f
@@ -60,6 +87,16 @@ private const val MAX_DATE_DP = 16f
 /** Gap between the time and the date line, which is a little taller than its text (icon). */
 private const val DATE_GAP_DP = 2f
 private const val DATE_LINE_HEIGHT = 1.3f
+/** Side columns: capitals, a quarter of the digits' size, two lines fit beside one digit. */
+private const val SIDE_PER_TIME = 0.25f
+private const val MAX_SIDE_DP = 20f
+private const val SIDE_GAP_PER_TIME = 0.18f
+// Widths in ems of the widest side texts in capitals (sans-serif-medium), a little generous.
+private const val WEEKDAY_EM = 2.4f
+private const val SIDE_DATE_EM = 3.8f
+private const val OFFSET_EM = 2.8f
+/** Beside the time wins only when it makes the digits noticeably bigger. */
+private const val SIDES_ADVANTAGE = 1.05f
 /** Space between the content and the panel's edge, as a share of the time's text size. */
 private const val PAD_X_PER_TIME = 0.32f
 private const val PAD_Y_PER_TIME = 0.20f
@@ -93,9 +130,10 @@ private fun DigitalStyle.lineEm(): Float = when {
 
 /**
  * Text and panel sizes for the digital face in a widget [widthDp] by [heightDp]: the
- * largest time for which the panel, with the label on the face ([faceLabel]) and the date
- * line ([dateLine]) when shown, fits the widget. A [pill] panel has round ends, so it keeps
- * more room at the sides.
+ * largest time for which the panel, with the label on the face ([faceLabel]) and the
+ * [extras] when shown, fits the widget. The extras go under the time or beside it,
+ * whichever lets the digits be bigger ([DigitalArrangement]). A [pill] panel has round
+ * ends, so it keeps more room at the sides.
  */
 fun digitalLayoutFor(
     widthDp: Float,
@@ -105,7 +143,7 @@ fun digitalLayoutFor(
     showSeconds: Boolean,
     twelveHour: Boolean,
     style: DigitalStyle = DigitalStyle.CLEAN,
-    dateLine: Boolean = true,
+    extras: DigitalExtras = DigitalExtras(date = true),
     faceLabel: Boolean = false,
     pill: Boolean = false,
 ): DigitalLayout {
@@ -114,13 +152,36 @@ fun digitalLayoutFor(
     val maxHeight = (heightDp - 2 * WIDGET_PADDING_DP - labelRow).coerceAtLeast(0f)
     val seconds = showSeconds && !style.stacked
 
-    fun layoutAt(time: Float): DigitalLayout {
+    fun layoutAt(time: Float, arrangement: DigitalArrangement): DigitalLayout {
         val ampm = if (twelveHour) (time * AMPM_PER_TIME).coerceAtLeast(MIN_TEXT_DP) else 0f
         val date = (time * DATE_PER_TIME).coerceIn(MIN_TEXT_DP, MAX_DATE_DP)
-        val contentWidth = time * timeWidthEm(seconds, style) +
-            if (twelveHour) AMPM_GAP_DP + ampm * AMPM_EM else 0f
-        var contentHeight = time * style.lineEm()
-        if (dateLine) contentHeight += DATE_GAP_DP + date * DATE_LINE_HEIGHT
+        val side = (time * SIDE_PER_TIME).coerceIn(MIN_TEXT_DP, MAX_SIDE_DP)
+        val gap = time * SIDE_GAP_PER_TIME
+        val digits = time * timeWidthEm(seconds, style)
+        val digitsHeight = time * style.lineEm()
+        var contentWidth: Float
+        var contentHeight: Float
+        when (arrangement) {
+            DigitalArrangement.BELOW -> {
+                contentWidth = digits + if (twelveHour) AMPM_GAP_DP + ampm * AMPM_EM else 0f
+                contentHeight = digitsHeight
+                if (extras.dateLine) contentHeight += DATE_GAP_DP + date * DATE_LINE_HEIGHT
+            }
+            DigitalArrangement.SIDES -> {
+                val left = listOfNotNull(
+                    if (extras.weekday) WEEKDAY_EM else null,
+                    if (twelveHour) AMPM_EM else null,
+                )
+                val right = listOfNotNull(
+                    if (extras.indicator) OFFSET_EM else null,
+                    if (extras.date) SIDE_DATE_EM else null,
+                )
+                fun column(ems: List<Float>) = if (ems.isEmpty()) 0f else side * ems.max() + gap
+                contentWidth = column(left) + digits + column(right)
+                val lines = maxOf(left.size, right.size)
+                contentHeight = maxOf(digitsHeight, lines * side * DATE_LINE_HEIGHT)
+            }
+        }
         if (faceLabel) contentHeight += digitalLabelTextDp(date) * DATE_LINE_HEIGHT + DIGITAL_LABEL_GAP_DP
         val height = contentHeight + 2 * maxOf(time * PAD_Y_PER_TIME, MIN_PAD_DP)
         val ends = if (pill) height * PILL_END_PER_HEIGHT else 0f
@@ -133,20 +194,31 @@ fun digitalLayoutFor(
             timeTextDp = time,
             ampmTextDp = if (twelveHour) ampm else (time * AMPM_PER_TIME).coerceAtLeast(MIN_TEXT_DP),
             dateTextDp = date,
+            arrangement = arrangement,
+            sideTextDp = side,
+            sideGapDp = gap,
         )
     }
     fun fits(l: DigitalLayout) = l.panelWidthDp <= maxWidth && l.panelHeightDp <= maxHeight
 
     // Every size grows with the time, so search for the largest time that fits.
-    var low = MIN_TEXT_DP
-    var high = MAX_TIME_DP
-    if (!fits(layoutAt(low))) return layoutAt(low)
-    if (fits(layoutAt(high))) return layoutAt(high)
-    repeat(30) {
-        val mid = (low + high) / 2
-        if (fits(layoutAt(mid))) low = mid else high = mid
+    fun largest(arrangement: DigitalArrangement): DigitalLayout {
+        var low = MIN_TEXT_DP
+        var high = MAX_TIME_DP
+        if (!fits(layoutAt(low, arrangement))) return layoutAt(low, arrangement)
+        if (fits(layoutAt(high, arrangement))) return layoutAt(high, arrangement)
+        repeat(30) {
+            val mid = (low + high) / 2
+            if (fits(layoutAt(mid, arrangement))) low = mid else high = mid
+        }
+        return layoutAt(low, arrangement)
     }
-    return layoutAt(low)
+
+    val below = largest(DigitalArrangement.BELOW)
+    val anythingBeside = twelveHour || extras.weekday || extras.dateLine
+    if (!anythingBeside) return below
+    val sides = largest(DigitalArrangement.SIDES)
+    return if (sides.timeTextDp > below.timeTextDp * SIDES_ADVANTAGE) sides else below
 }
 
 /** [digitalLayoutFor] for a clock's own settings. */
@@ -158,7 +230,11 @@ fun digitalLayoutFor(
     twelveHour: Boolean,
 ): DigitalLayout = digitalLayoutFor(
     widthDp, heightDp, config.labelBelow, fontScale, config.secondsShown, twelveHour, config.digitalStyle,
-    dateLine = config.date != DateDisplay.NONE || config.indicator != DayNightIndicator.NONE,
+    extras = DigitalExtras(
+        weekday = config.showsWeekday,
+        date = config.date != DateDisplay.NONE,
+        indicator = config.indicator != DayNightIndicator.NONE,
+    ),
     faceLabel = config.labelOnFace,
     pill = config.shape == DialShape.CIRCLE,
 )

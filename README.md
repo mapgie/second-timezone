@@ -7,7 +7,7 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 - **Six faces:** Minimal, Classic, Bold, Numerals, Chronograph and Digital. Circle, rounded square or no background, with adjustable opacity.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, day and night colours, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
-- **Digital in nine looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked, and seven-segment LCD and LED), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits.
+- **Digital in nine looks** (Clean, Thin, Bold, Condensed, Serif, Mono, Stacked, and seven-segment LCD and LED), **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits. On a wide, short widget the weekday and AM/PM sit to the left of the time and the date to the right, like a wall clock.
 - **Colours:** nine presets, or pick your own for the background, markings, hands and second hand. The app tells you when the hands would be hard to read.
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
 - **Optional seconds**, per widget: a second hand, or seconds on the digital face.

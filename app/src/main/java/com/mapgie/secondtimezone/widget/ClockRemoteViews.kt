@@ -18,7 +18,9 @@ import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.DateWindow
 import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
+import com.mapgie.secondtimezone.data.model.DigitalArrangement
 import com.mapgie.secondtimezone.data.model.DigitalLayout
+import com.mapgie.secondtimezone.data.model.DigitalPatterns
 import com.mapgie.secondtimezone.data.model.SubDial
 import com.mapgie.secondtimezone.data.model.subDialFor
 import com.mapgie.secondtimezone.data.model.FaceLabel
@@ -229,18 +231,16 @@ object ClockRemoteViews {
         views.setCharSequence(R.id.digital_time, "setFormat24Hour", patterns.time24)
         views.setCharSequence(R.id.digital_ampm, "setFormat12Hour", patterns.ampm12)
         views.setCharSequence(R.id.digital_ampm, "setFormat24Hour", patterns.ampm24)
-        val noAmPm = patterns.ampm12.isEmpty() && patterns.ampm24.isEmpty()
-        views.setViewVisibility(R.id.digital_ampm, if (noAmPm) View.GONE else View.VISIBLE)
 
         // "14 Dec" in the phone's language and order; the weekday is its own view so it
         // can turn red on Sundays.
         val datePattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM")
-        views.setCharSequence(R.id.digital_date, "setFormat12Hour", datePattern)
-        views.setCharSequence(R.id.digital_date, "setFormat24Hour", datePattern)
-
-        for (id in intArrayOf(R.id.digital_time, R.id.digital_ampm, R.id.digital_date, R.id.digital_weekday)) {
-            views.setString(id, "setTimeZone", config.zoneId)
+        for (id in intArrayOf(R.id.digital_date, R.id.side_date)) {
+            views.setCharSequence(id, "setFormat12Hour", datePattern)
+            views.setCharSequence(id, "setFormat24Hour", datePattern)
         }
+
+        for (id in DIGITAL_CLOCKS) views.setString(id, "setTimeZone", config.zoneId)
         views.setTextColor(R.id.digital_time, config.handColor)
         views.setTextColor(R.id.digital_ampm, config.markColor)
         views.setTextColor(R.id.digital_date, config.markColor)
@@ -256,47 +256,91 @@ object ClockRemoteViews {
             views.setTextViewTextSize(R.id.digital_ghost, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
         }
 
-        applyDigitalDateRow(views, config, layout, now)
+        applyDigitalExtras(views, config, layout, patterns, twelveHour, now)
         applyFaceLabel(views, config, faceLabel)
         val panel = if (config.shape.background != null) R.drawable.digital_panel else null
         applyCommon(context, views, appWidgetId, config, panel)
         return views
     }
 
-    /** The line under the digits: day/night icon or time difference, weekday, date. */
-    private fun applyDigitalDateRow(views: RemoteViews, config: ClockConfig, layout: DigitalLayout, now: Instant) {
+    /**
+     * The weekday, AM/PM, date and day/night indicator: AM/PM after the time and the rest on
+     * a line under it, or in columns beside it ([DigitalArrangement.SIDES]). The layout is
+     * re-applied, not re-inflated, so every view's visibility is set either way.
+     */
+    private fun applyDigitalExtras(
+        views: RemoteViews,
+        config: ClockConfig,
+        layout: DigitalLayout,
+        patterns: DigitalPatterns,
+        twelveHour: Boolean,
+        now: Instant,
+    ) {
+        val beside = layout.arrangement == DigitalArrangement.SIDES
         val hasDate = config.date != DateDisplay.NONE
         val hasIndicator = config.indicator != DayNightIndicator.NONE
-        views.setViewVisibility(R.id.digital_date_row, if (hasDate || hasIndicator) View.VISIBLE else View.GONE)
-        val text = layout.dateTextDp
-
-        views.setViewVisibility(R.id.digital_date, if (hasDate) View.VISIBLE else View.GONE)
-        views.setTextViewTextSize(R.id.digital_date, TypedValue.COMPLEX_UNIT_DIP, text)
-        views.setViewVisibility(R.id.digital_weekday, if (config.showsWeekday) View.VISIBLE else View.GONE)
-        views.setTextViewTextSize(R.id.digital_weekday, TypedValue.COMPLEX_UNIT_DIP, text)
-        views.setTextColor(R.id.digital_weekday, weekdayColor(config, now))
-
         val look = if (hasIndicator) indicatorLook(config, now) else null
+        val weekday = weekdayColor(config, now)
+        fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
+
+        // Under the time.
+        val noAmPm = patterns.ampm12.isEmpty() && patterns.ampm24.isEmpty()
+        views.setViewVisibility(R.id.digital_ampm, visible(!beside && !noAmPm))
+        views.setViewVisibility(R.id.digital_date_row, visible(!beside && (hasDate || hasIndicator)))
+        val text = layout.dateTextDp
+        views.setViewVisibility(R.id.digital_date, visible(hasDate))
+        views.setTextViewTextSize(R.id.digital_date, TypedValue.COMPLEX_UNIT_DIP, text)
+        views.setViewVisibility(R.id.digital_weekday, visible(config.showsWeekday))
+        views.setTextViewTextSize(R.id.digital_weekday, TypedValue.COMPLEX_UNIT_DIP, text)
+        views.setTextColor(R.id.digital_weekday, weekday)
+        applyIndicator(views, R.id.digital_indicator, R.id.digital_offset, if (beside) null else look, text)
+
+        // Beside the time: weekday over AM/PM on the left, indicator over date on the right.
+        val side = layout.sideTextDp
+        views.setViewVisibility(R.id.side_left, visible(beside && (config.showsWeekday || twelveHour)))
+        views.setViewVisibility(R.id.side_right, visible(beside && (hasDate || hasIndicator)))
+        views.setViewLayoutMargin(R.id.side_left, RemoteViews.MARGIN_END, layout.sideGapDp, TypedValue.COMPLEX_UNIT_DIP)
+        views.setViewLayoutMargin(R.id.side_right, RemoteViews.MARGIN_START, layout.sideGapDp, TypedValue.COMPLEX_UNIT_DIP)
+        views.setViewVisibility(R.id.side_weekday, visible(config.showsWeekday))
+        views.setTextColor(R.id.side_weekday, weekday)
+        views.setViewVisibility(R.id.side_ampm, visible(twelveHour))
+        views.setTextColor(R.id.side_ampm, config.markColor)
+        views.setViewVisibility(R.id.side_date, visible(hasDate))
+        views.setTextColor(R.id.side_date, config.markColor)
+        for (id in intArrayOf(R.id.side_weekday, R.id.side_ampm, R.id.side_date)) {
+            views.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, side)
+        }
+        applyIndicator(views, R.id.side_indicator, R.id.side_offset, if (beside) look else null, side)
+    }
+
+    /** A day/night indicator as an icon ([iconId]) or a time difference ([textId]), or neither. */
+    private fun applyIndicator(views: RemoteViews, iconId: Int, textId: Int, look: IndicatorLook?, textDp: Float) {
         val showText = look?.text != null
         val showIcon = look != null && !showText
-        views.setViewVisibility(R.id.digital_offset, if (showText) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.digital_indicator, if (showIcon) View.VISIBLE else View.GONE)
+        views.setViewVisibility(textId, if (showText) View.VISIBLE else View.GONE)
+        views.setViewVisibility(iconId, if (showIcon) View.VISIBLE else View.GONE)
         if (look == null) return
         if (showText) {
-            views.setTextViewText(R.id.digital_offset, look.text)
-            views.setTextColor(R.id.digital_offset, look.foreground)
-            views.setTextViewTextSize(R.id.digital_offset, TypedValue.COMPLEX_UNIT_DIP, text)
+            views.setTextViewText(textId, look.text)
+            views.setTextColor(textId, look.foreground)
+            views.setTextViewTextSize(textId, TypedValue.COMPLEX_UNIT_DIP, textDp)
         } else {
-            val size = text * 1.3f
-            views.setViewLayoutWidth(R.id.digital_indicator, size, TypedValue.COMPLEX_UNIT_DIP)
-            views.setViewLayoutHeight(R.id.digital_indicator, size, TypedValue.COMPLEX_UNIT_DIP)
-            views.setImageViewResource(R.id.digital_indicator, look.icon)
-            views.setColorStateList(R.id.digital_indicator, "setImageTintList", tint(look.foreground))
+            val size = textDp * 1.3f
+            views.setViewLayoutWidth(iconId, size, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutHeight(iconId, size, TypedValue.COMPLEX_UNIT_DIP)
+            views.setImageViewResource(iconId, look.icon)
+            views.setColorStateList(iconId, "setImageTintList", tint(look.foreground))
             // The disc behind the icon only shows for day and night colours.
             val disc = if (look.filled) look.background else Color.TRANSPARENT
-            views.setColorStateList(R.id.digital_indicator, "setBackgroundTintList", tint(disc))
+            views.setColorStateList(iconId, "setBackgroundTintList", tint(disc))
         }
     }
+
+    /** Every TextClock on the digital face, all set to the clock's timezone. */
+    private val DIGITAL_CLOCKS = intArrayOf(
+        R.id.digital_time, R.id.digital_ampm, R.id.digital_date, R.id.digital_weekday,
+        R.id.side_weekday, R.id.side_ampm, R.id.side_date,
+    )
 
     private fun px(context: Context, dp: Float): Int =
         Math.round(dp * context.resources.displayMetrics.density)

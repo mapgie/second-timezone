@@ -83,6 +83,8 @@ import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
 import com.mapgie.secondtimezone.data.model.subDialFor
 import com.mapgie.secondtimezone.widget.indicatorLook
+import com.mapgie.secondtimezone.widget.IndicatorLook
+import com.mapgie.secondtimezone.data.model.DigitalArrangement
 import com.mapgie.secondtimezone.widget.typeface
 import com.mapgie.secondtimezone.data.model.ghostColor
 import com.mapgie.secondtimezone.data.model.segmentGhost
@@ -378,7 +380,52 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
                     .padding(bottom = label.offsetDp.dp),
             )
         }
-        Row(verticalAlignment = if (style.stacked) Alignment.CenterVertically else Alignment.Bottom) {
+        val beside = layout.arrangement == DigitalArrangement.SIDES
+        val hasDate = config.date != DateDisplay.NONE
+        val hasIndicator = config.indicator != DayNightIndicator.NONE
+        val look = if (hasIndicator) indicatorLook(config, nowInstant) else null
+        val sunday = now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+        val weekdayColor = Color(if (sunday) sundayRed(config.faceColor) else config.markColor)
+
+        @Composable
+        fun Small(text: String, dp: Float, color: Color = Color(config.markColor), modifier: Modifier = Modifier) = Text(
+            text = text,
+            color = color,
+            fontSize = size(dp),
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = modifier,
+        )
+
+        @Composable
+        fun Indicator(look: IndicatorLook, dp: Float, modifier: Modifier = Modifier) {
+            if (look.text != null) {
+                Small(look.text, dp, Color(look.foreground), modifier)
+            } else {
+                val disc = if (look.filled) Color(look.background) else Color.Transparent
+                MaterialIcon(
+                    painter = painterResource(look.icon),
+                    contentDescription = null,
+                    tint = Color(look.foreground),
+                    modifier = modifier
+                        .size((dp * 1.3f).dp)
+                        .background(disc, CircleShape)
+                        .padding(2.dp),
+                )
+            }
+        }
+
+        val rowAlignment = if (style.stacked || beside) Alignment.CenterVertically else Alignment.Bottom
+        Row(verticalAlignment = rowAlignment) {
+            // Beside the time, as on a wall clock: weekday over AM/PM.
+            if (beside && (config.showsWeekday || twelveHour)) {
+                Column(Modifier.padding(end = layout.sideGapDp.dp)) {
+                    if (config.showsWeekday) {
+                        Small(DateFormat.format("EEE", now).toString().uppercase(Locale.getDefault()), layout.sideTextDp, weekdayColor)
+                    }
+                    if (twelveHour) Small(DateFormat.format("a", now).toString().uppercase(Locale.getDefault()), layout.sideTextDp)
+                }
+            }
             // Segment styles: the time end-aligned over its unlit segments, as in the widget.
             Box(contentAlignment = Alignment.CenterEnd) {
                 if (style.ghost) {
@@ -399,66 +446,32 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
                     maxLines = if (style.stacked) 2 else 1,
                 )
             }
-            if (ampmPattern.isNotEmpty()) {
+            if (!beside && ampmPattern.isNotEmpty()) {
                 Spacer(Modifier.width(3.dp))
-                Text(
-                    text = DateFormat.format(ampmPattern, now).toString(),
-                    color = Color(config.markColor),
-                    fontSize = size(layout.ampmTextDp),
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                Small(
+                    DateFormat.format(ampmPattern, now).toString(),
+                    layout.ampmTextDp,
                     modifier = Modifier.padding(bottom = if (style.stacked) 0.dp else (layout.timeTextDp * 0.12f).dp),
                 )
             }
+            // Indicator over date.
+            if (beside && (hasDate || hasIndicator)) {
+                Column(Modifier.padding(start = layout.sideGapDp.dp)) {
+                    if (look != null) Indicator(look, layout.sideTextDp)
+                    if (hasDate) Small(DateFormat.format(datePattern, now).toString().uppercase(Locale.getDefault()), layout.sideTextDp)
+                }
+            }
         }
-        val hasDate = config.date != DateDisplay.NONE
-        val hasIndicator = config.indicator != DayNightIndicator.NONE
-        if (hasDate || hasIndicator) {
+        if (!beside && (hasDate || hasIndicator)) {
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (hasIndicator) {
-                    val look = indicatorLook(config, nowInstant)
-                    if (look.text != null) {
-                        Text(
-                            text = look.text,
-                            color = Color(look.foreground),
-                            fontSize = size(layout.dateTextDp),
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(end = 6.dp),
-                        )
-                    } else {
-                        val disc = if (look.filled) Color(look.background) else Color.Transparent
-                        MaterialIcon(
-                            painter = painterResource(look.icon),
-                            contentDescription = null,
-                            tint = Color(look.foreground),
-                            modifier = Modifier
-                                .padding(end = 4.dp)
-                                .size((layout.dateTextDp * 1.3f).dp)
-                                .background(disc, CircleShape)
-                                .padding(2.dp),
-                        )
-                    }
+                if (look != null) {
+                    Indicator(look, layout.dateTextDp, Modifier.padding(end = if (look.text != null) 6.dp else 4.dp))
                 }
                 if (config.showsWeekday) {
-                    val sunday = now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
-                    Text(
-                        text = DateFormat.format("EEE", now).toString(),
-                        color = Color(if (sunday) sundayRed(config.faceColor) else config.markColor),
-                        fontSize = size(layout.dateTextDp),
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(end = 4.dp),
-                    )
+                    Small(DateFormat.format("EEE", now).toString(), layout.dateTextDp, weekdayColor, Modifier.padding(end = 4.dp))
                 }
-                if (hasDate) {
-                    Text(
-                        text = DateFormat.format(datePattern, now).toString(),
-                        color = Color(config.markColor),
-                        fontSize = size(layout.dateTextDp),
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
-                }
+                if (hasDate) Small(DateFormat.format(datePattern, now).toString(), layout.dateTextDp)
             }
         }
     }

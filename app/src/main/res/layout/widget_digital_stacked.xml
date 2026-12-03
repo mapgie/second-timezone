@@ -5,7 +5,8 @@
     label_row, label, label_separator, weekday, face_label_*) are set by the same code in
     ClockRemoteViews. digital_box and clock_bg are sized to the panel per widget size
     (DigitalLayout in DigitalClock.kt), and digital_box centres one column: the label on the face (when chosen), the time, and the date line,
-    so the group stays centred whatever is shown. Text sizes come from DigitalClock.kt.
+    so the group stays centred whatever is shown. On a wide, short widget the weekday,
+    AM/PM, indicator and date go in side_left and side_right beside the time instead. Text sizes come from DigitalClock.kt.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -132,6 +133,44 @@
                 android:gravity="center"
                 android:orientation="horizontal">
 
+                <!-- Beside the time (DigitalArrangement.SIDES): weekday over AM/PM. -->
+                <LinearLayout
+                    android:id="@+id/side_left"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="start|center_vertical"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextClock
+                        android:id="@+id/side_weekday"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textAllCaps="true"
+                        android:textColor="@color/clock_preview_marks"
+                        android:textSize="12sp"
+                        android:format12Hour="EEE"
+                        android:format24Hour="EEE"
+                        android:visibility="gone" />
+
+                    <TextClock
+                        android:id="@+id/side_ampm"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textAllCaps="true"
+                        android:textColor="@color/clock_preview_marks"
+                        android:textSize="12sp"
+                        android:format12Hour="a"
+                        android:format24Hour="a"
+                        android:visibility="gone" />
+                </LinearLayout>
+
                 <!--
                     The time over its unlit segments (digital_ghost, "88:88"), shown only by
                     the segment styles. The time is end-aligned so a 12-hour "9:41" leaves
@@ -184,6 +223,54 @@
                     android:maxLines="1"
                     android:textColor="@color/clock_preview_marks"
                     android:textSize="12sp" />
+
+                <!-- Beside the time: day/night icon or time difference, over the date. -->
+                <LinearLayout
+                    android:id="@+id/side_right"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="start|center_vertical"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/side_indicator"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:background="@drawable/indicator_disc"
+                        android:importantForAccessibility="no"
+                        android:padding="2dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/indicator_sun"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/side_offset"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textAllCaps="true"
+                        android:textColor="@color/clock_preview_marks"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <TextClock
+                        android:id="@+id/side_date"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textAllCaps="true"
+                        android:textColor="@color/clock_preview_marks"
+                        android:textSize="12sp"
+                        android:format12Hour="d MMM"
+                        android:format24Hour="d MMM"
+                        android:visibility="gone" />
+                </LinearLayout>
+
             </LinearLayout>
 
             <!-- Date line: day/night icon or time difference, weekday, date. -->
