@@ -32,11 +32,10 @@ class FaceLabelTest {
     }
 
     @Test
-    fun `on the digital face the label sits above the time`() {
+    fun `on the digital face the label leads a centred column, a small gap above the time`() {
         val layout = digitalLayoutFor(200f, 200f, false, 1f, showSeconds = false, twelveHour = false)
         val l = faceLabelFor(layout)!!
-        val timeTop = (layout.timeTextDp + 2f + layout.dateTextDp) / 2
-        assertTrue(l.offsetDp - l.textDp / 2 >= timeTop)
-        assertTrue(l.offsetDp + l.textDp / 2 < layout.boxDp / 2)
+        assertEquals(3f, l.offsetDp, 0.01f)
+        assertTrue(l.textDp < layout.timeTextDp)
     }
 }

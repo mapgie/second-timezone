@@ -67,8 +67,8 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 ## Architecture Notes
 
 - **What the app is:** a home screen widget showing an analogue clock in a chosen timezone. Each placed widget has its own settings. See README "How it works" for a file map.
-- **The clock is the platform `AnalogClock` in RemoteViews** (API 31+, hence `minSdk = 31`). The launcher ticks it, and the digital face's TextClocks; the app declares no permissions. The one alarm is `SundayRefresh`: inexact and non-waking, it recolours day-date clocks when Sunday starts and ends. Never replace it with a self-drawn bitmap (LESSONS "App widgets").
-- **Faces** are generated white vectors (`tools/generate_clock_faces.py`), coloured with tint lists. Edit the script, not the drawables.
+- **The clock is the platform `AnalogClock` in RemoteViews** (API 31+, hence `minSdk = 31`). The launcher ticks it, and the digital face's TextClocks; the app declares no permissions. The one alarm is `WidgetRefresh`: inexact and non-waking, it redraws clocks when something changes with the hour (Sunday red, day/night, a daylight-saving change in the time difference). Never replace it with a self-drawn bitmap (LESSONS "App widgets").
+- **Faces** are generated white vectors (`tools/generate_clock_faces.py`), coloured with tint lists, each with a `_date` dial that clears 3 o'clock. The digital layouts, one per style, are generated too (`tools/generate_widget_layouts.py`). Edit the scripts, not their output.
 - **Settings per widget** live in DataStore (`widget/ClockWidgetStore.kt`), one encoded `ClockConfig` per appWidgetId. Decoding is tolerant: missing fields take defaults, an unknown timezone means "not set up".
 - **Pure state, tested.** Config encoding, presets, contrast, timezone search and wording, and the clocks-list ordering live in `data/model` with JVM tests named for behaviours. Keep logic there, not in composables or RemoteViews code.
 - **Settings screen:** follow `docs/SETTINGS_PATTERN.md`.

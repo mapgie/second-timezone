@@ -1174,7 +1174,7 @@
         android:strokeWidth="3.4"
         android:strokeLineCap="butt"
         android:strokeLineJoin="round"
-        android:pathData="M180,100L184,100" />
+        android:pathData="M166,100L184,100" />
     <path android:strokeColor="#FFFFFFFF"
         android:strokeWidth="3.4"
         android:strokeLineCap="butt"

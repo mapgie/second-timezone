@@ -42,10 +42,12 @@ class DigitalClockTest {
         for (size in listOf(80f, 110f, 160f, 240f, 400f)) {
             for (seconds in listOf(false, true)) {
                 for (twelve in listOf(false, true)) {
-                    val layout = digitalLayoutFor(size, size, showLabel = true, fontScale = 1.3f, showSeconds = seconds, twelveHour = twelve)
-                    if (layout.timeTextDp <= 6f) continue // floor reached on a tiny widget
-                    val width = digitalTimeWidthDp(layout, seconds, twelve)
-                    assertTrue("size=$size seconds=$seconds 12h=$twelve", width <= layout.boxDp * 0.8f + 0.01f)
+                    for (style in DigitalStyle.entries) {
+                        val layout = digitalLayoutFor(size, size, showLabel = true, fontScale = 1.3f, showSeconds = seconds, twelveHour = twelve, style = style)
+                        if (layout.timeTextDp <= 6f) continue // floor reached on a tiny widget
+                        val width = digitalTimeWidthDp(layout, seconds, twelve, style)
+                        assertTrue("size=$size seconds=$seconds 12h=$twelve $style", width <= layout.boxDp * 0.8f + 0.01f)
+                    }
                 }
             }
         }
@@ -57,6 +59,32 @@ class DigitalClockTest {
             digitalLayoutFor(200f, 200f, false, 1f, seconds, twelve).timeTextDp
         assertTrue(time(true, false) < time(false, false))
         assertTrue(time(false, true) < time(false, false))
+    }
+
+    @Test
+    fun `stacked digits put hours over minutes, with leading zeros and no seconds`() {
+        val p = digitalPatterns(HourFormat.SYSTEM, showSeconds = true, style = DigitalStyle.STACKED)
+        assertEquals("hh\nmm", p.time12)
+        assertEquals("HH\nmm", p.time24)
+        assertFalse(ClockConfig(zoneId = "UTC", face = ClockFace.DIGITAL, digitalStyle = DigitalStyle.STACKED, showSeconds = true).secondsShown)
+    }
+
+    @Test
+    fun `stacked digits, date and label fit inside the square`() {
+        for (size in listOf(110f, 160f, 240f, 400f)) {
+            val layout = digitalLayoutFor(size, size, false, 1f, false, twelveHour = false, style = DigitalStyle.STACKED)
+            val label = faceLabelFor(layout)
+            val height = digitalTimeHeightDp(layout, DigitalStyle.STACKED) + 2f + layout.dateTextDp +
+                (label?.let { it.textDp + it.offsetDp } ?: 0f)
+            assertTrue("size=$size", height <= layout.boxDp * 0.85f)
+        }
+    }
+
+    @Test
+    fun `wider typefaces get smaller digits`() {
+        fun time(style: DigitalStyle) = digitalLayoutFor(200f, 200f, false, 1f, false, false, style).timeTextDp
+        assertTrue(time(DigitalStyle.MONO) < time(DigitalStyle.CLEAN))
+        assertTrue(time(DigitalStyle.CONDENSED) >= time(DigitalStyle.CLEAN))
     }
 
     @Test

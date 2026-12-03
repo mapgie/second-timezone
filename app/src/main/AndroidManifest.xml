@@ -4,7 +4,7 @@
     <!--
         No permissions. The clock widget is the platform AnalogClock (or TextClocks for the
         digital face), ticked by the launcher, so the app needs no network and no boot
-        receiver. The one alarm, SundayRefresh, is inexact and needs no permission.
+        receiver. The one alarm, WidgetRefresh, is inexact and needs no permission.
         Only declare a permission when a feature uses it, and say why here.
     -->
 
@@ -56,9 +56,11 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <!-- The digital face follows the phone's 12/24-hour setting (sent as TIME_SET)
-                 and its language. Both are allowed for manifest receivers; no permission. -->
+                 and its language; the time difference follows the phone's timezone. All
+                 three are allowed for manifest receivers; no permission. -->
             <intent-filter>
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
             </intent-filter>
             <meta-data

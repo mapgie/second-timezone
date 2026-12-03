@@ -105,15 +105,59 @@ class ClockConfigTest {
 
     @Test
     fun `face and shape ids are stable for storage`() {
-        assertEquals(listOf("minimal", "classic", "bold", "numerals", "chronograph", "daydate", "digital"), ClockFace.entries.map { it.id })
+        assertEquals(listOf("minimal", "classic", "bold", "numerals", "chronograph", "digital"), ClockFace.entries.map { it.id })
         assertEquals(listOf("circle", "rounded", "none"), DialShape.entries.map { it.id })
         assertNotNull(ClockFace.fromId("bold"))
     }
 
     @Test
-    fun `the chronograph and day-date faces have a date window, only day-date a weekday`() {
-        assertEquals(listOf(ClockFace.CHRONOGRAPH, ClockFace.DAY_DATE), ClockFace.entries.filter { it.hasDateWindow })
-        assertEquals(listOf(ClockFace.DAY_DATE), ClockFace.entries.filter { it.hasWeekday })
+    fun `any analogue face can have a date window, the digital face has a date line instead`() {
+        ClockFace.entries.filterNot { it.isDigital }.forEach { face ->
+            assertTrue(ClockConfig(zoneId = "UTC", face = face, date = DateDisplay.DATE).hasDateWindow)
+            assertFalse(ClockConfig(zoneId = "UTC", face = face).hasDateWindow)
+        }
+        assertFalse(ClockConfig(zoneId = "UTC", face = ClockFace.DIGITAL, date = DateDisplay.DAY_DATE).hasDateWindow)
+    }
+
+    @Test
+    fun `date, indicator and digital style survive a round trip`() {
+        val c = ClockConfig(
+            zoneId = "Asia/Tokyo", date = DateDisplay.DAY_DATE,
+            indicator = DayNightIndicator.TWO_TONE, digitalStyle = DigitalStyle.STACKED,
+        )
+        val back = ClockConfig.decode(c.encode())!!
+        assertEquals(DateDisplay.DAY_DATE, back.date)
+        assertEquals(DayNightIndicator.TWO_TONE, back.indicator)
+        assertEquals(DigitalStyle.STACKED, back.digitalStyle)
+    }
+
+    @Test
+    fun `older records keep their date - the chronograph a date, digital the day and date`() {
+        assertEquals(DateDisplay.DATE, ClockConfig.decode("zone=UTC\nface=chronograph")!!.date)
+        assertEquals(DateDisplay.DAY_DATE, ClockConfig.decode("zone=UTC\nface=digital")!!.date)
+        assertEquals(DateDisplay.NONE, ClockConfig.decode("zone=UTC\nface=bold")!!.date)
+    }
+
+    @Test
+    fun `a clock on the old day-date face becomes classic with the day and date`() {
+        val c = ClockConfig.decode("zone=UTC\nface=daydate")!!
+        assertEquals(ClockFace.CLASSIC, c.face)
+        assertEquals(DateDisplay.DAY_DATE, c.date)
+    }
+
+    @Test
+    fun `a date chosen after the change wins over the old face default`() {
+        assertEquals(DateDisplay.NONE, ClockConfig.decode("zone=UTC\nface=chronograph\ndate=none")!!.date)
+    }
+
+    @Test
+    fun `date, indicator and style ids are stable for storage`() {
+        assertEquals(listOf("none", "date", "daydate"), DateDisplay.entries.map { it.id })
+        assertEquals(listOf("none", "sunmoon", "twotone", "offset"), DayNightIndicator.entries.map { it.id })
+        assertEquals(
+            listOf("clean", "thin", "bold", "condensed", "serif", "mono", "stacked"),
+            DigitalStyle.entries.map { it.id },
+        )
     }
 
     @Test

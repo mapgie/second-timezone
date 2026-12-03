@@ -58,4 +58,20 @@ class DateWindowTest {
         assertNull(dateWindowFor(80f, 80f, showLabel = true, fontScale = 1f))
         assertNotNull(dateWindowFor(110f, 110f, showLabel = false, fontScale = 1f))
     }
+
+    @Test
+    fun `the window frame has equal padding on both sides and a matching gap`() {
+        val w = dateWindowFor(200f, 200f, false, 1f, withWeekday = true)!!
+        assertEquals(w.sidePaddingDp, w.gapDp, 0.001f)
+        assertTrue(w.sidePaddingDp > 2f)
+    }
+
+    @Test
+    fun `the day and date window stays clear of the 3 o'clock marker`() {
+        // "SUN 14" is about 3.6 ems of text plus padding and gap.
+        val w = dateWindowFor(212f, 212f, false, 1f, withWeekday = true)!!
+        val half = (3.6f * w.textDp + 2 * w.sidePaddingDp + w.gapDp) / 2
+        // Minimal's shrunk 3 o'clock dot starts 79 units out.
+        assertTrue(w.offsetDp + half < 79f)
+    }
 }

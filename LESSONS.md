@@ -170,8 +170,14 @@ The APPWIDGET_CONFIGURE activity has to be exported so the launcher can start it
 **To lay a live view over a widget's AnalogClock, build one RemoteViews per size**
 RemoteViews has no aspect-ratio or percentage layout, and the dial is a square as big as the clock area's shorter side, so a date window on the 3 o'clock radius needs a margin computed from the widget's size. On API 31+ pass `RemoteViews(Map<SizeF, RemoteViews>)` built from `OPTION_APPWIDGET_SIZES` (fall back to min/max width and height), set the offset with `setViewLayoutMargin(..., MARGIN_LEFT, dp, COMPLEX_UNIT_DIP)`, and rebuild in `onAppWidgetOptionsChanged`. Keep the arithmetic in a pure function next to the layout constants it mirrors (`DateWindow.kt`), and use MARGIN_LEFT, not START: 3 o'clock is on the right in every language.
 
-**A TextClock cannot change colour at midnight: rebuild with an inexact, non-waking alarm**
+**A widget view cannot change on the hour by itself: rebuild with an inexact, non-waking alarm**
 TextClock text changes on its own, but nothing else about the view does, so "Sunday in red" needs the app to rebuild the widget when the day changes in the clock's timezone. Schedule one `AlarmManager.setWindow(RTC, ...)` for the earliest change across all such widgets: no permission (exact alarms need one), and RTC rather than RTC_WAKEUP, so a sleeping phone is not woken and the update lands when the screen next comes on, which is when anyone looks. Re-arm on every widget update (boot and app updates send APPWIDGET_UPDATE), and cancel when no widget needs it. Only schedule the boundaries that change something (Sunday start and end), not every midnight.
 
 **Fade a tinted widget ImageView with setImageAlpha, not the tint's alpha**
 A translucent `setImageTintList` colour on a vector background did not fade it on device, while the same colour as a background tint on a shape did. Tint with the opaque colour and send the opacity through `setInt(id, "setImageAlpha", alpha)`. Check transparency on a real launcher: a browser or SVG mock-up composites alpha the textbook way and hides this.
+
+**A widget cannot change a view's font: one view per font, or one layout per style**
+RemoteViews has no remotable way to set a typeface. For a short list of fonts on one view (the face label), put one view per font in the layout and set every one's visibility on every update, since the host re-applies onto the views it already has. When the font comes with other layout differences (the digital styles, stacked digits), give each style its own layout file, generated from one template so they cannot drift, and let the layout id change force a fresh inflate.
+
+**Centre a group, not its parts: put what belongs together in one column**
+The digital face's label was a separate view lifted above a centred time-and-date block, so with the label on, the whole group sat high in the circle. Laying the label, time and date out in one centred column keeps the group centred whatever is shown, without arithmetic.

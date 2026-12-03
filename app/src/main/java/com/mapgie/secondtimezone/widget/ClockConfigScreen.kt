@@ -70,6 +70,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.ClockFace
+import com.mapgie.secondtimezone.data.model.DateDisplay
+import com.mapgie.secondtimezone.data.model.DayNightIndicator
+import com.mapgie.secondtimezone.data.model.DigitalStyle
 import com.mapgie.secondtimezone.data.model.HourFormat
 import com.mapgie.secondtimezone.data.model.LabelFont
 import com.mapgie.secondtimezone.data.model.LabelPlacement
@@ -210,7 +213,13 @@ fun ClockConfigScreen(
                 }
             }
             if (current.labelOnFace) {
-                LabelFontPicker(current.labelFont, onPick = { font -> viewModel.update { it.copy(labelFont = font) } })
+                ChipRow(
+                    options = LabelFont.entries,
+                    selected = current.labelFont,
+                    label = { it.label },
+                    family = { it.family },
+                    onPick = { font -> viewModel.update { it.copy(labelFont = font) } },
+                )
             }
 
             SectionHeader("Face")
@@ -234,6 +243,43 @@ fun ClockConfigScreen(
                         )
                     }
                 }
+            }
+
+            if (current.face.isDigital) {
+                SectionHeader("Style")
+                ChipRow(
+                    options = DigitalStyle.entries,
+                    selected = current.digitalStyle,
+                    label = { it.label },
+                    family = { it.family },
+                    onPick = { style -> viewModel.update { it.copy(digitalStyle = style) } },
+                )
+            }
+
+            SectionHeader("Date")
+            ChipRow(
+                options = DateDisplay.entries,
+                selected = current.date,
+                label = { it.label },
+                onPick = { date -> viewModel.update { it.copy(date = date) } },
+            )
+            if (current.showsWeekday) {
+                Hint("Sunday is shown in red.")
+            }
+
+            SectionHeader("Day and night")
+            ChipRow(
+                options = DayNightIndicator.entries,
+                selected = current.indicator,
+                label = { it.label },
+                onPick = { indicator -> viewModel.update { it.copy(indicator = indicator) } },
+            )
+            when {
+                current.indicator.followsDaylight -> Hint(
+                    if (current.face.isDigital) "Beside the date. Day is 6:00 to 18:00 there."
+                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 there.",
+                )
+                current.indicator == DayNightIndicator.OFFSET -> Hint("Hours ahead of or behind your phone's time.")
             }
 
             SectionHeader("Background")
@@ -283,14 +329,17 @@ fun ClockConfigScreen(
                 }
             })
 
-            SectionHeader(if (current.face.isDigital) "Seconds" else "Second hand")
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                SwitchRow(
-                    label = if (current.face.isDigital) "Show seconds" else "Show second hand",
-                    supportingText = "Ticks once a second",
-                    checked = current.showSeconds,
-                    onCheckedChange = { on -> viewModel.update { it.copy(showSeconds = on) } },
-                )
+            // Stacked digits have no room for seconds.
+            if (!(current.face.isDigital && current.digitalStyle.stacked)) {
+                SectionHeader(if (current.face.isDigital) "Seconds" else "Second hand")
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    SwitchRow(
+                        label = if (current.face.isDigital) "Show seconds" else "Show second hand",
+                        supportingText = "Ticks once a second",
+                        checked = current.showSeconds,
+                        onCheckedChange = { on -> viewModel.update { it.copy(showSeconds = on) } },
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -307,9 +356,18 @@ fun ClockConfigScreen(
     }
 }
 
-/** Each chip is written in its own font, so the choice shows what it looks like. */
+/**
+ * A scrolling row of single-choice chips. With [family], each chip is written in its own
+ * font, so the choice shows what it looks like.
+ */
 @Composable
-private fun LabelFontPicker(selected: LabelFont, onPick: (LabelFont) -> Unit) {
+private fun <T> ChipRow(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onPick: (T) -> Unit,
+    family: ((T) -> String)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -317,19 +375,30 @@ private fun LabelFontPicker(selected: LabelFont, onPick: (LabelFont) -> Unit) {
             .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        LabelFont.entries.forEach { font ->
-            val isSelected = font == selected
-            val family = remember(font) { FontFamily(Typeface.create(font.family, Typeface.NORMAL)) }
+        options.forEach { option ->
+            val isSelected = option == selected
+            val font = family?.let { f -> remember(option) { FontFamily(Typeface.create(f(option), Typeface.NORMAL)) } }
             FilterChip(
                 selected = isSelected,
-                onClick = { onPick(font) },
-                label = { Text(font.label, fontFamily = family) },
+                onClick = { onPick(option) },
+                label = { Text(label(option), fontFamily = font) },
                 leadingIcon = if (isSelected) {
                     { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                 } else null,
             )
         }
     }
+}
+
+/** A line of explanation under a setting. */
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+    )
 }
 
 @Composable

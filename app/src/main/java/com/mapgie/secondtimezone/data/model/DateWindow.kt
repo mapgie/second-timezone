@@ -1,7 +1,7 @@
 package com.mapgie.secondtimezone.data.model
 
 /**
- * Where the date window goes on a face with [ClockFace.hasDateWindow], in dp.
+ * Where the date window goes on an analogue face with a date ([ClockConfig.hasDateWindow]), in dp.
  *
  * The window is a live TextClock laid over the AnalogClock, so it has to be placed
  * by arithmetic: the dial is a square as big as the clock area allows (never more
@@ -14,9 +14,16 @@ data class DateWindow(
     val dialDp: Float,
     /** Distance from the dial centre to the window's centre, towards 3 o'clock. */
     val offsetDp: Float,
-    /** Text size of the day number. */
+    /** Text size of the day number (and the weekday beside it). */
     val textDp: Float,
-)
+) {
+    /** Space inside the frame, left and right: the same on both sides. */
+    val sidePaddingDp: Float get() = textDp * 0.3f
+    /** Between the weekday and the day number. */
+    val gapDp: Float get() = textDp * 0.3f
+    /** A day number on its own keeps one width for "3" and "14", so the frame stays put. */
+    val dayOnlyWidthDp: Float get() = textDp * 1.25f
+}
 
 /** Widget padding on each side (widget_root android:padding). */
 internal const val WIDGET_PADDING_DP = 6f
@@ -26,9 +33,10 @@ internal const val MAX_DIAL_DP = 320f
 
 /** Window centre on the generated 200-unit viewport, measured from the centre. */
 private const val WINDOW_RADIUS_UNITS = 56f
-/** The day-date window is wider ("SUN 14"), so its centre sits further in. */
-private const val DAY_DATE_RADIUS_UNITS = 48f
+/** The day-and-date window is wider ("SUN 14"), so its centre sits further in. */
+private const val DAY_DATE_RADIUS_UNITS = 46f
 private const val TEXT_PER_DIAL = 0.075f
+private const val DAY_DATE_TEXT_PER_DIAL = 0.068f
 private const val MIN_TEXT_DP = 7f
 
 /**
@@ -62,7 +70,9 @@ fun dateWindowFor(
     withWeekday: Boolean = false,
 ): DateWindow? {
     val dial = dialSizeFor(widthDp, heightDp, showLabel, fontScale)
-    val text = dial * TEXT_PER_DIAL
+    // The weekday makes the window about twice as wide: slightly smaller text keeps it
+    // between the hands' pivot and the 3 o'clock marker.
+    val text = dial * if (withWeekday) DAY_DATE_TEXT_PER_DIAL else TEXT_PER_DIAL
     if (text < MIN_TEXT_DP) return null
     val radius = if (withWeekday) DAY_DATE_RADIUS_UNITS else WINDOW_RADIUS_UNITS
     return DateWindow(
