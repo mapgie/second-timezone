@@ -17,6 +17,15 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.6.0-beta.1] - 2026-12-03
+
+### Changed
+- A new app icon: two clock faces, one in front of the other, for a second place's time.
+- Stacked, LCD and LED are faces of their own, next to Digital, instead of Digital styles. Clocks already using them keep their look.
+- Picking the LCD or LED face brings its colours, unless you have picked colours by hand.
+- The Digital face's style choice is now called Font, and lists the six fonts.
+
+---
 ## [0.5.0-beta.1] - 2026-12-03
 
 ### Added

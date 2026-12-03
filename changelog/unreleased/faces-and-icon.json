@@ -1,9 +1,0 @@
-{
-  "bump": "minor",
-  "changed": [
-    "A new app icon: two clock faces, one in front of the other, for a second place's time.",
-    "Stacked, LCD and LED are faces of their own, next to Digital, instead of Digital styles. Clocks already using them keep their look.",
-    "Picking the LCD or LED face brings its colours, unless you have picked colours by hand.",
-    "The Digital face's style choice is now called Font, and lists the six fonts."
-  ]
-}
