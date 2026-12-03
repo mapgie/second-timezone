@@ -206,7 +206,8 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
     val clock = frame.getChildAt(CLOCK) as AnalogClock
     val face = config.face.drawables
 
-    val shape = config.shape.background
+    // The digital face draws its own panel (DigitalPreview), fitted around the time.
+    val shape = if (config.face.isDigital) null else config.shape.background
     if (shape != null) {
         bg.visibility = View.VISIBLE
         bg.setImageResource(shape)
@@ -285,12 +286,11 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
     clock.timeZone = config.zoneId
 }
 
-/** The digital face's sizes for a square clock area of [clockDp], no label row inside it. */
+/** The digital face's sizes for a square clock area of [clockDp]; the label row is drawn below it. */
 private fun digitalLayoutOf(config: ClockConfig, clockDp: Float, is24: Boolean) = digitalLayoutFor(
+    if (config.labelBelow) config.copy(showLabel = false) else config,
     clockDp + 2 * WIDGET_PADDING_DP, clockDp + 2 * WIDGET_PADDING_DP,
-    showLabel = false, fontScale = 1f,
-    showSeconds = config.secondsShown, twelveHour = config.hourFormat.isTwelveHour(is24),
-    style = config.digitalStyle,
+    fontScale = 1f, twelveHour = config.hourFormat.isTwelveHour(is24),
 )
 
 @Composable
@@ -354,8 +354,15 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
     val label = if (config.labelOnFace) faceLabelFor(layout) else null
     val nowInstant = Instant.ofEpochMilli(now.timeInMillis)
 
-    // One centred column, as in the widget: label, time, date line.
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // One centred column on the panel, as in the widget: label, time, date line.
+    val panel = if (config.shape.background != null) Color(config.faceColor) else Color.Transparent
+    Column(
+        modifier = Modifier
+            .size(layout.panelWidthDp.dp, layout.panelHeightDp.dp)
+            .background(panel, RoundedCornerShape(layout.cornerDp.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
         if (label != null) {
             val labelFamily = remember(config.labelFont) { FontFamily(Typeface.create(config.labelFont.family, Typeface.NORMAL)) }
             Text(

@@ -3,8 +3,8 @@
 <!--
     Digital face, "serif" style. The ids shared with widget_clock (widget_root, clock_bg,
     label_row, label, label_separator, weekday, face_label_*) are set by the same code in
-    ClockRemoteViews. digital_box is sized to the background square per widget size and
-    centres one column: the label on the face (when chosen), the time, and the date line,
+    ClockRemoteViews. digital_box and clock_bg are sized to the panel per widget size
+    (DigitalLayout in DigitalClock.kt), and digital_box centres one column: the label on the face (when chosen), the time, and the date line,
     so the group stays centred whatever is shown. Text sizes come from DigitalClock.kt.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -20,19 +20,22 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
+        <!-- The panel behind the time: sized and rounded at runtime (ClockRemoteViews). -->
         <ImageView
             android:id="@+id/clock_bg"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_width="160dp"
+            android:layout_height="80dp"
+            android:layout_gravity="center"
+            android:clipToOutline="true"
             android:importantForAccessibility="no"
-            android:scaleType="centerInside"
-            android:src="@drawable/clock_bg_rounded"
+            android:scaleType="fitXY"
+            android:src="@drawable/digital_panel"
             android:tint="@color/clock_preview_face" />
 
         <LinearLayout
             android:id="@+id/digital_box"
             android:layout_width="160dp"
-            android:layout_height="160dp"
+            android:layout_height="80dp"
             android:layout_gravity="center"
             android:gravity="center"
             android:importantForAccessibility="no"

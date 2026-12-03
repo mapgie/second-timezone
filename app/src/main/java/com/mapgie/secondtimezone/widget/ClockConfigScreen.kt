@@ -297,7 +297,7 @@ fun ClockConfigScreen(
                     FilterChip(
                         selected = selected,
                         onClick = { viewModel.update { it.copy(shape = shape) } },
-                        label = { Text(shape.label) },
+                        label = { Text(shape.labelFor(current.face)) },
                         leadingIcon = if (selected) {
                             { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                         } else null,

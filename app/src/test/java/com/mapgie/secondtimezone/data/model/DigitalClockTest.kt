@@ -37,20 +37,84 @@ class DigitalClockTest {
         assertFalse(HourFormat.H24.isTwelveHour(phoneIs24Hour = false))
     }
 
+    // Widget sizes (dp) from a small square up to a wide 4x1 and a large tablet widget.
+    private val sizes = listOf(80f to 80f, 110f to 110f, 160f to 160f, 250f to 110f, 320f to 75f, 400f to 400f, 600f to 200f)
+
     @Test
-    fun `the widest time fits across the square at every size and setting`() {
-        for (size in listOf(80f, 110f, 160f, 240f, 400f)) {
+    fun `the panel fits inside the widget at every size and setting`() {
+        for ((w, h) in sizes) {
             for (seconds in listOf(false, true)) {
                 for (twelve in listOf(false, true)) {
                     for (style in DigitalStyle.entries) {
-                        val layout = digitalLayoutFor(size, size, showLabel = true, fontScale = 1.3f, showSeconds = seconds, twelveHour = twelve, style = style)
-                        if (layout.timeTextDp <= 6f) continue // floor reached on a tiny widget
-                        val width = digitalTimeWidthDp(layout, seconds, twelve, style)
-                        assertTrue("size=$size seconds=$seconds 12h=$twelve $style", width <= layout.boxDp * 0.8f + 0.01f)
+                        for (pill in listOf(false, true)) {
+                            val l = digitalLayoutFor(w, h, showLabel = true, fontScale = 1.3f, showSeconds = seconds, twelveHour = twelve, style = style, faceLabel = true, pill = pill)
+                            if (l.timeTextDp <= 6f) continue // floor reached on a tiny widget
+                            val label = labelRowHeightDp(1.3f)
+                            val what = "${w}x$h seconds=$seconds 12h=$twelve $style pill=$pill"
+                            assertTrue(what, l.panelWidthDp <= w - 12f + 0.01f)
+                            assertTrue(what, l.panelHeightDp <= h - 12f - label + 0.01f)
+                        }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun `the time and AM-PM fit across the panel with room at the sides`() {
+        for ((w, h) in sizes) {
+            for (twelve in listOf(false, true)) {
+                for (style in DigitalStyle.entries) {
+                    val l = digitalLayoutFor(w, h, false, 1f, showSeconds = true, twelveHour = twelve, style = style)
+                    val time = digitalTimeWidthDp(l, true, twelve, style)
+                    assertTrue("${w}x$h $style", time + 2 * 5f <= l.panelWidthDp + 0.01f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the time, date and label fit down the panel`() {
+        for ((w, h) in sizes) {
+            for (style in DigitalStyle.entries) {
+                val l = digitalLayoutFor(w, h, false, 1f, false, twelveHour = false, style = style, faceLabel = true)
+                val label = faceLabelFor(l)
+                val content = digitalTimeHeightDp(l, style) + 2f + l.dateTextDp * 1.3f +
+                    (label?.let { it.textDp * 1.3f + it.offsetDp } ?: 0f)
+                assertTrue("${w}x$h $style", content + 2 * 5f <= l.panelHeightDp + 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun `a one-line time sits on a landscape panel, not a square`() {
+        for (style in DigitalStyle.entries.filter { !it.stacked }) {
+            val l = digitalLayoutFor(160f, 160f, false, 1f, false, false, style)
+            assertTrue("$style", l.panelHeightDp < l.panelWidthDp * 0.7f)
+        }
+    }
+
+    @Test
+    fun `the digits take most of the panel's height`() {
+        val l = digitalLayoutFor(320f, 75f, false, 1f, false, false, DigitalStyle.LED, dateLine = false)
+        assertTrue(digitalTimeHeightDp(l, DigitalStyle.LED) >= l.panelHeightDp * 0.6f)
+    }
+
+    @Test
+    fun `a wide widget gets bigger digits than a square one of the same height`() {
+        val square = digitalLayoutFor(110f, 110f, false, 1f, false, false, DigitalStyle.LCD)
+        val wide = digitalLayoutFor(320f, 110f, false, 1f, false, false, DigitalStyle.LCD)
+        assertTrue(wide.timeTextDp > square.timeTextDp * 1.5f)
+    }
+
+    @Test
+    fun `a pill panel keeps the time clear of its round ends`() {
+        val plain = digitalLayoutFor(400f, 400f, false, 1f, false, false)
+        val pill = digitalLayoutFor(400f, 400f, false, 1f, false, false, pill = true)
+        assertEquals(pill.panelHeightDp / 2, pill.cornerDp, 0.01f)
+        val room = (pill.panelWidthDp - digitalTimeWidthDp(pill, false, false)) / 2
+        assertTrue(room >= pill.panelHeightDp * 0.28f)
+        assertTrue(plain.cornerDp < plain.panelHeightDp / 2)
     }
 
     @Test
@@ -70,17 +134,6 @@ class DigitalClockTest {
     }
 
     @Test
-    fun `stacked digits, date and label fit inside the square`() {
-        for (size in listOf(110f, 160f, 240f, 400f)) {
-            val layout = digitalLayoutFor(size, size, false, 1f, false, twelveHour = false, style = DigitalStyle.STACKED)
-            val label = faceLabelFor(layout)
-            val height = digitalTimeHeightDp(layout, DigitalStyle.STACKED) + 2f + layout.dateTextDp +
-                (label?.let { it.textDp + it.offsetDp } ?: 0f)
-            assertTrue("size=$size", height <= layout.boxDp * 0.85f)
-        }
-    }
-
-    @Test
     fun `wider typefaces get smaller digits`() {
         fun time(style: DigitalStyle) = digitalLayoutFor(200f, 200f, false, 1f, false, false, style).timeTextDp
         assertTrue(time(DigitalStyle.MONO) < time(DigitalStyle.CLEAN))
@@ -88,15 +141,19 @@ class DigitalClockTest {
     }
 
     @Test
-    fun `the time never grows past a third of the square`() {
-        val layout = digitalLayoutFor(1000f, 1000f, false, 1f, showSeconds = false, twelveHour = false)
-        assertTrue(layout.timeTextDp <= layout.boxDp * 0.32f + 0.01f)
+    fun `the digits stop growing on a very large widget`() {
+        val layout = digitalLayoutFor(2000f, 2000f, false, 1f, showSeconds = false, twelveHour = false)
+        assertEquals(110f, layout.timeTextDp, 0.01f)
     }
 
     @Test
-    fun `the digital square matches the dial size used by the date window`() {
-        val digital = digitalLayoutFor(180f, 300f, true, 1f, false, false)
-        assertEquals(dialSizeFor(180f, 300f, true, 1f), digital.boxDp, 0.001f)
+    fun `a clock's own settings shape its panel`() {
+        val base = ClockConfig(zoneId = "UTC", face = ClockFace.DIGITAL, date = DateDisplay.NONE)
+        val bare = digitalLayoutFor(base, 160f, 160f, 1f, false)
+        val dated = digitalLayoutFor(base.copy(date = DateDisplay.DATE), 160f, 160f, 1f, false)
+        val pill = digitalLayoutFor(base.copy(shape = DialShape.CIRCLE), 160f, 160f, 1f, false)
+        assertTrue(dated.panelHeightDp > bare.panelHeightDp)
+        assertEquals(pill.panelHeightDp / 2, pill.cornerDp, 0.01f)
     }
 
     @Test
@@ -149,5 +206,12 @@ class DigitalClockTest {
     fun `both segment styles show their unlit segments and no other style does`() {
         assertEquals(listOf(DigitalStyle.LCD, DigitalStyle.LED), DigitalStyle.entries.filter { it.ghost })
         assertEquals(DigitalStyle.entries.filter { it.segment }, DigitalStyle.entries.filter { it.ghost })
+    }
+
+    @Test
+    fun `on the digital face the circle background is called a pill`() {
+        assertEquals("Pill", DialShape.CIRCLE.labelFor(ClockFace.DIGITAL))
+        assertEquals("Circle", DialShape.CIRCLE.labelFor(ClockFace.CLASSIC))
+        assertEquals("Rounded", DialShape.ROUNDED.labelFor(ClockFace.DIGITAL))
     }
 }

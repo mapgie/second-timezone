@@ -37,5 +37,6 @@ class FaceLabelTest {
         val l = faceLabelFor(layout)!!
         assertEquals(3f, l.offsetDp, 0.01f)
         assertTrue(l.textDp < layout.timeTextDp)
+        assertTrue(l.widthDp < layout.panelWidthDp)
     }
 }

@@ -58,10 +58,7 @@ object ClockRemoteViews {
         if (config.face.isDigital) {
             val twelveHour = config.hourFormat.isTwelveHour(DateFormat.is24HourFormat(context))
             return perSize(options) { s ->
-                val layout = digitalLayoutFor(
-                    s.width, s.height, config.labelBelow, fontScale,
-                    config.secondsShown, twelveHour, config.digitalStyle,
-                )
+                val layout = digitalLayoutFor(config, s.width, s.height, fontScale, twelveHour)
                 val label = if (config.labelOnFace) faceLabelFor(layout) else null
                 buildDigital(context, appWidgetId, config, layout, label, twelveHour, now)
             }
@@ -218,8 +215,13 @@ object ClockRemoteViews {
         val views = RemoteViews(context.packageName, config.digitalStyle.layout)
         val patterns = digitalPatterns(config.hourFormat, config.secondsShown, config.digitalStyle)
 
-        views.setViewLayoutWidth(R.id.digital_box, layout.boxDp, TypedValue.COMPLEX_UNIT_DIP)
-        views.setViewLayoutHeight(R.id.digital_box, layout.boxDp, TypedValue.COMPLEX_UNIT_DIP)
+        // The background is a panel fitted around the time (DigitalLayout), not a square:
+        // a plain rectangle the size of the column, its corners rounded through its outline.
+        for (id in intArrayOf(R.id.digital_box, R.id.clock_bg)) {
+            views.setViewLayoutWidth(id, layout.panelWidthDp, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutHeight(id, layout.panelHeightDp, TypedValue.COMPLEX_UNIT_DIP)
+        }
+        views.setViewOutlinePreferredRadius(R.id.clock_bg, layout.cornerDp, TypedValue.COMPLEX_UNIT_DIP)
 
         // TextClock picks the 12- or 24-hour pattern from the phone's setting; a forced
         // format puts the same pattern in both.
@@ -256,7 +258,8 @@ object ClockRemoteViews {
 
         applyDigitalDateRow(views, config, layout, now)
         applyFaceLabel(views, config, faceLabel)
-        applyCommon(context, views, appWidgetId, config)
+        val panel = if (config.shape.background != null) R.drawable.digital_panel else null
+        applyCommon(context, views, appWidgetId, config, panel)
         return views
     }
 
@@ -318,8 +321,13 @@ object ClockRemoteViews {
     }
 
     /** Background, label pill, description and tap: the same on every face. */
-    private fun applyCommon(context: Context, views: RemoteViews, appWidgetId: Int, config: ClockConfig) {
-        val background = config.shape.background
+    private fun applyCommon(
+        context: Context,
+        views: RemoteViews,
+        appWidgetId: Int,
+        config: ClockConfig,
+        background: Int? = config.shape.background,
+    ) {
         if (background != null) {
             views.setViewVisibility(R.id.clock_bg, View.VISIBLE)
             views.setImageViewResource(R.id.clock_bg, background)

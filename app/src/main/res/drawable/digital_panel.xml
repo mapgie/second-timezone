@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The digital face's background: a plain rectangle, tinted like the dial backgrounds and
+    sized to the panel at runtime. Its corners come from the view's outline
+    (setViewOutlinePreferredRadius), so they keep their radius at any panel size.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+</shape>
