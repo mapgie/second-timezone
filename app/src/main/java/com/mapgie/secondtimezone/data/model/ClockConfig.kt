@@ -68,16 +68,6 @@ data class ClockConfig(
     val secondsShown: Boolean
         get() = showSeconds && !(face.isDigital && digits.stacked)
 
-    /**
-     * The clock on [face]. A face with colours of its own (LCD, LED) brings them, keeping
-     * the background's opacity, unless the colours were picked by hand: those stay.
-     */
-    fun withFace(face: ClockFace): ClockConfig {
-        val own = face.colours
-        if (own == null || matchingPalette == null) return copy(face = face)
-        return copy(face = face).withPalette(own).copy(faceColor = withOpacity(own.face, opacityPercent(faceColor)))
-    }
-
     fun withPalette(palette: ClockPalette): ClockConfig = copy(
         faceColor   = palette.face,
         markColor   = palette.marks,
@@ -262,14 +252,6 @@ enum class ClockFace(
     STACKED("stacked", "Stacked", isDigital = true, digits = DigitalStyle.STACKED),
     LCD("lcd", "LCD", isDigital = true, digits = DigitalStyle.LCD),
     LED("led", "LED", isDigital = true, digits = DigitalStyle.LED);
-
-    /** Colours the face is known by, brought along when it is picked ([ClockConfig.withFace]). */
-    val colours: ClockPalette?
-        get() = when (this) {
-            LCD -> ClockPalette.LCD
-            LED -> ClockPalette.LED
-            else -> null
-        }
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }

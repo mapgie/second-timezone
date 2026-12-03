@@ -224,7 +224,7 @@ fun ClockConfigScreen(
             }
 
             SectionHeader("Face")
-            FacePicker(current, onPick = { face -> viewModel.update { it.withFace(face) } })
+            FacePicker(current, onPick = { face -> viewModel.update { it.copy(face = face) } })
 
             if (current.face == ClockFace.DIGITAL) {
                 SectionHeader("Font")
@@ -631,7 +631,7 @@ private fun ZonePicker(
 @Composable
 private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
     // Rows of three keep each preview big enough to tell the faces apart. Each shows the
-    // clock as picking it would make it, so LCD and LED come in their own colours.
+    // clock in its own colours: picking a face changes the face, nothing else.
     ClockFace.entries.chunked(3).forEach { row -> Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -657,7 +657,7 @@ private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ClockPreview(
-                    config = config.withFace(face),
+                    config = config.copy(face = face),
                     showLabelRow = false,
                     modifier = Modifier.size(64.dp),
                 )

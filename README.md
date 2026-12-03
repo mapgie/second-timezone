@@ -4,7 +4,7 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Nine faces:** Minimal, Classic, Bold, Numerals and Chronograph with hands; Digital, Stacked (hours over minutes), and seven-segment LCD and LED with digits. LCD and LED come in their own colours unless you have picked yours by hand. Circle, rounded square or no background, with adjustable opacity.
+- **Nine faces:** Minimal, Classic, Bold, Numerals and Chronograph with hands; Digital, Stacked (hours over minutes), and seven-segment LCD and LED with digits. Circle, rounded square or no background, with adjustable opacity.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
 - **Fade to night colours.** Pick a second set of colours for the night and the face fades to them over the hour around 18:00 there, and back around 6:00. The background blends in steps; the hands and time switch once, to whichever set reads better.
