@@ -12,6 +12,10 @@ data class ClockConfig(
     /** Shown under the clock. Blank means "use the city name from [zoneId]". */
     val label: String = "",
     val showLabel: Boolean = true,
+    /** Where the label goes when shown: under the clock, or written on the face. */
+    val labelPlacement: LabelPlacement = LabelPlacement.BELOW,
+    /** Typeface of the label written on the face. */
+    val labelFont: LabelFont = LabelFont.SANS,
     val face: ClockFace = ClockFace.CLASSIC,
     val shape: DialShape = DialShape.CIRCLE,
     val faceColor: Int = ClockPalette.PAPER.face,
@@ -19,10 +23,18 @@ data class ClockConfig(
     val handColor: Int = ClockPalette.PAPER.hands,
     val secondColor: Int = ClockPalette.PAPER.seconds,
     val showSeconds: Boolean = false,
+    /** Digital face only: 12-hour, 24-hour, or whatever the phone uses. */
+    val hourFormat: HourFormat = HourFormat.SYSTEM,
 ) {
     /** The text under the clock: the custom label, or the city if none was typed. */
     val displayLabel: String
         get() = label.trim().ifEmpty { cityName(zoneId) }
+
+    /** The label row under the clock is shown (it takes height from the clock area). */
+    val labelBelow: Boolean get() = showLabel && labelPlacement == LabelPlacement.BELOW
+
+    /** The label is written across the face. */
+    val labelOnFace: Boolean get() = showLabel && labelPlacement == LabelPlacement.ON_FACE
 
     fun withPalette(palette: ClockPalette): ClockConfig = copy(
         faceColor   = palette.face,
@@ -51,6 +63,8 @@ data class ClockConfig(
         "zone" to zoneId,
         "label" to label,
         "showLabel" to showLabel.toString(),
+        "labelPlacement" to labelPlacement.id,
+        "labelFont" to labelFont.id,
         "face" to face.id,
         "shape" to shape.id,
         "faceColor" to faceColor.toString(),
@@ -58,6 +72,7 @@ data class ClockConfig(
         "handColor" to handColor.toString(),
         "secondColor" to secondColor.toString(),
         "showSeconds" to showSeconds.toString(),
+        "hourFormat" to hourFormat.id,
     ).joinToString(SEPARATOR) { (k, v) -> "$k=${escape(v)}" }
 
     companion object {
@@ -80,6 +95,8 @@ data class ClockConfig(
                 zoneId      = zone,
                 label       = map["label"] ?: d.label,
                 showLabel   = map["showLabel"]?.toBooleanStrictOrNull() ?: d.showLabel,
+                labelPlacement = LabelPlacement.fromId(map["labelPlacement"]) ?: d.labelPlacement,
+                labelFont   = LabelFont.fromId(map["labelFont"]) ?: d.labelFont,
                 face        = ClockFace.fromId(map["face"]) ?: d.face,
                 shape       = DialShape.fromId(map["shape"]) ?: d.shape,
                 faceColor   = map["faceColor"]?.toIntOrNull() ?: d.faceColor,
@@ -87,6 +104,7 @@ data class ClockConfig(
                 handColor   = map["handColor"]?.toIntOrNull() ?: d.handColor,
                 secondColor = map["secondColor"]?.toIntOrNull() ?: d.secondColor,
                 showSeconds = map["showSeconds"]?.toBooleanStrictOrNull() ?: d.showSeconds,
+                hourFormat  = HourFormat.fromId(map["hourFormat"]) ?: d.hourFormat,
             )
         }
 
@@ -120,12 +138,64 @@ enum class ClockFace(
     val label: String,
     /** The dial leaves 3 o'clock open for a live date window (see [dateWindowFor]). */
     val hasDateWindow: Boolean = false,
+    /** The date window also gives the weekday, red on Sundays (see [sundayRed]). */
+    val hasWeekday: Boolean = false,
+    /** Shows the time as digits (see [digitalLayoutFor]) instead of hands. */
+    val isDigital: Boolean = false,
 ) {
     MINIMAL("minimal", "Minimal"),
     CLASSIC("classic", "Classic"),
     BOLD("bold", "Bold"),
     NUMERALS("numerals", "Numerals"),
-    CHRONOGRAPH("chronograph", "Chronograph", hasDateWindow = true);
+    CHRONOGRAPH("chronograph", "Chronograph", hasDateWindow = true),
+    DAY_DATE("daydate", "Day-date", hasDateWindow = true, hasWeekday = true),
+    DIGITAL("digital", "Digital", isDigital = true);
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** How a digital clock writes the hour. */
+enum class HourFormat(val id: String, val label: String) {
+    SYSTEM("system", "Follow phone"),
+    H12("12", "12-hour"),
+    H24("24", "24-hour");
+
+    /** Whether the hour reads 1 to 12 with AM/PM, given the phone's own setting. */
+    fun isTwelveHour(phoneIs24Hour: Boolean): Boolean = when (this) {
+        SYSTEM -> !phoneIs24Hour
+        H12 -> true
+        H24 -> false
+    }
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** Where a shown label goes. */
+enum class LabelPlacement(val id: String, val label: String) {
+    BELOW("below", "Under the clock"),
+    ON_FACE("face", "On the face");
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * Fonts for the label on the face: Android's built-in families, present on every phone
+ * (some makers draw them in their own style). [family] is the android:fontFamily name.
+ */
+enum class LabelFont(val id: String, val label: String, val family: String) {
+    SANS("sans", "Sans", "sans-serif-medium"),
+    SERIF("serif", "Serif", "serif"),
+    CONDENSED("condensed", "Condensed", "sans-serif-condensed"),
+    SMALL_CAPS("smallcaps", "Small caps", "sans-serif-smallcaps"),
+    MONO("mono", "Mono", "monospace"),
+    SCRIPT("script", "Script", "cursive"),
+    CASUAL("casual", "Casual", "casual");
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
