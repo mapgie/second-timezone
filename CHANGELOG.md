@@ -17,6 +17,24 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.3.0-beta.1] - 2026-12-03
+
+### Added
+- Date setting for every face: off, date, or day and date (Sunday in red). Analogue faces show it in a window at 3 o'clock.
+- Day and night indicator: a sun or moon, day and night colours, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
+- Seven looks for the digital face: Clean, Thin, Bold, Condensed, Serif, Mono and Stacked (hours above minutes).
+- Two seven-segment digital looks with the unlit segments showing faintly behind the time: LCD, slim and leaning, and LED, bold and upright.
+- LCD and LED colour presets: dark segments on grey-green, and red on black.
+
+### Changed
+- The app now opens on a clock board: your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is. Tap a clock to change it.
+- The Day-date face is now the Classic face with the new Date setting on "Day and date". Clocks using it look the same.
+
+### Fixed
+- The day and date window has even spacing on both sides.
+- With the label on the face, the digital clock is centred in its background.
+
+---
 ## [0.2.0-beta.1] - 2026-12-03
 
 ### Added
