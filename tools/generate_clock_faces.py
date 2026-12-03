@@ -273,12 +273,22 @@ BACKGROUNDS = {
 
 # ── Launcher icon ───────────────────────────────────────────────────────────
 # An adaptive icon on its own 108-unit canvas (safe zone: a 66-unit circle in the
-# middle). A Paper dial on Midnight, hands at ten past ten, the Paper red second hand.
+# middle). Two dials, for two places: a Paper one in front at ten past ten with the red
+# second hand, and a smaller Midnight one behind at another time, on terracotta. A gap in
+# the background colour separates them.
 
-ICON_BG = "#FF1C2230"
+ICON_BG = "#FFC8553D"
 ICON_FACE = "#FFF4EFE6"
 ICON_INK = "#FF2B2826"
 ICON_RED = "#FFC8553D"
+ICON_BACK_FACE = "#FF1C2230"
+ICON_BACK_INK = "#FFF1EFEA"
+
+# (centre x, centre y, radius) in icon units; both inside the safe zone.
+ICON_FRONT = (47.0, 59.0, 21.0)
+ICON_BACK = (64.0, 41.0, 15.0)
+ICON_GAP = 2.6
+ICON_RING = 2.4  # the themed icon's dial outlines
 
 
 def icon_vector(body: str) -> str:
@@ -299,43 +309,86 @@ def coloured(path: str, colour: str) -> str:
     return path.replace("#FFFFFFFF", colour)
 
 
-def icon_parts():
-    """(dial disc, markings and hands, second hand), drawn in white, in 108 units."""
-    # Reuse the 200-unit helpers: scale the clock into a 58-unit disc centred at 54.
-    scale = 58 / 200
-    offset = 54 - C * scale
+def icon_dial(dial, body: str) -> str:
+    """[body], drawn on the 200-unit clock, placed as [dial] (cx, cy, r) in icon units."""
+    cx, cy, r = dial
+    s = r / 100
+    return (
+        f'    <group android:translateX="{f(cx - C * s)}" android:translateY="{f(cy - C * s)}"'
+        f' android:scaleX="{f(s)}" android:scaleY="{f(s)}">\n'
+        + body
+        + "    </group>\n"
+    )
 
-    def group(body: str) -> str:
-        return (
-            f'    <group android:translateX="{f(offset)}" android:translateY="{f(offset)}"'
-            f' android:scaleX="{f(scale)}" android:scaleY="{f(scale)}">\n'
-            + body
-            + "    </group>\n"
-        )
 
-    disc = group(fill(circle_d(C, C, 100)))
-    marks = ""
-    for h in range(12):
-        marks += stroke(radial_line(64 if h % 3 == 0 else 72, 84, h * 30), 9 if h % 3 == 0 else 6, "butt")
+def icon_rotated(body: str, deg: float) -> str:
+    return (
+        f'    <group android:rotation="{f(deg)}" android:pivotX="{f(C)}" android:pivotY="{f(C)}">\n'
+        + body
+        + "    </group>\n"
+    )
 
-    def rotated(body: str, deg: float) -> str:
-        return (
-            f'    <group android:rotation="{f(deg)}" android:pivotX="{f(C)}" android:pivotY="{f(C)}">\n'
-            + body
-            + "    </group>\n"
-        )
 
-    hands = rotated(bar_hand(46, 14), 10 * 30 + 4) + rotated(bar_hand(70, 10), 8 * 6) + fill(circle_d(C, C, 9))
-    second = rotated(stroke(f"M{f(C)},{f(C + 18)}L{f(C)},{f(C - 80)}", 4), 38 * 6) + fill(circle_d(C, C, 5))
-    return group, disc, marks + hands, second
+def icon_hands(hour: int, minute: int, hour_w: float, minute_w: float, cap: float) -> str:
+    return (
+        icon_rotated(bar_hand(46, hour_w), (hour % 12 + minute / 60) * 30)
+        + icon_rotated(bar_hand(70, minute_w), minute * 6)
+        + fill(circle_d(C, C, cap))
+    )
+
+
+def icon_front_ink() -> str:
+    marks = "".join(
+        stroke(radial_line(64 if h % 3 == 0 else 72, 84, h * 30), 9 if h % 3 == 0 else 6, "butt")
+        for h in range(12)
+    )
+    return marks + icon_hands(10, 10, 14, 10, 9)
+
+
+def icon_front_second() -> str:
+    return icon_rotated(stroke(f"M{f(C)},{f(C + 18)}L{f(C)},{f(C - 80)}", 4), 38 * 6) + fill(circle_d(C, C, 5))
+
+
+def icon_back_ink() -> str:
+    # Only 12 and 3 show: 6 and 9 fall behind the front dial. Ten to two, so neither hand
+    # lies on a marker or reaches the front dial.
+    marks = "".join(stroke(radial_line(64, 84, deg), 12, "butt") for deg in (0, 90))
+    return marks + icon_hands(1, 50, 16, 12, 11)
+
+
+def icon_back_arc() -> str:
+    """The back dial's outline for the themed icon, stopping at the front dial's gap."""
+    fx, fy, fr = ICON_FRONT
+    bx, by, br = ICON_BACK
+    rb = br - ICON_RING / 2
+    rf = fr + ICON_GAP + ICON_RING / 2
+    dx, dy = fx - bx, fy - by
+    d = math.hypot(dx, dy)
+    a = (rb * rb - rf * rf + d * d) / (2 * d)
+    h = math.sqrt(rb * rb - a * a)
+    mx, my = bx + a * dx / d, by + a * dy / d
+    x1, y1 = mx + h * dy / d, my - h * dx / d
+    x2, y2 = mx - h * dy / d, my + h * dx / d
+    return stroke(f"M{f(x1)},{f(y1)}A{f(rb)},{f(rb)} 0 1,0 {f(x2)},{f(y2)}", ICON_RING)
 
 
 def write_icon():
-    group, disc, ink, second = icon_parts()
-    fg = coloured(disc, ICON_FACE) + group(coloured(ink, ICON_INK)) + group(coloured(second, ICON_RED))
+    fx, fy, fr = ICON_FRONT
+    disc = fill(circle_d(C, C, 100))
+    fg = (
+        icon_dial(ICON_BACK, coloured(disc, ICON_BACK_FACE) + coloured(icon_back_ink(), ICON_BACK_INK))
+        + coloured(fill(circle_d(fx, fy, fr + ICON_GAP)), ICON_BG)
+        + icon_dial(ICON_FRONT, coloured(disc, ICON_FACE) + coloured(icon_front_ink(), ICON_INK))
+        + icon_dial(ICON_FRONT, coloured(icon_front_second(), ICON_RED))
+    )
     (OUT / "ic_launcher_foreground.xml").write_text(icon_vector(fg))
-    # Themed icons (Android 13+) tint one layer: a ring with the hands and markings.
-    mono = group(stroke(circle_d(C, C, 92), 12)) + group(ink) + group(second)
+    # Themed icons (Android 13+) tint one layer: both dials as outlines with their hands.
+    mono = (
+        icon_back_arc()
+        + icon_dial(ICON_BACK, icon_back_ink())
+        + stroke(circle_d(fx, fy, fr - ICON_RING / 2), ICON_RING)
+        + icon_dial(ICON_FRONT, icon_front_ink() + icon_front_second())
+    )
     (OUT / "ic_launcher_monochrome.xml").write_text(icon_vector(mono))
     (OUT / "ic_launcher_background.xml").write_text(
         '<?xml version="1.0" encoding="utf-8"?>\n' + HEADER
@@ -348,8 +401,8 @@ def write_icon():
 
 
 # ── Day/night sub-dial ──────────────────────────────────────────────────────
-# Small drawables on a 48-unit viewport, tinted by the widget: a ring or a filled disc
-# behind, and a sun or moon on top (widget/ClockRemoteViews.kt, DayNight.kt).
+# Small drawables on a 48-unit viewport, tinted by the widget: a ring behind, and a sun
+# or moon on top (widget/ClockRemoteViews.kt, DayNight.kt).
 
 def small_vector(body: str) -> str:
     return (

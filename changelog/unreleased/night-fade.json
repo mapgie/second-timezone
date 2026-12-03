@@ -7,7 +7,8 @@
   "changed": [
     "The clock's preview stays at the top of its settings while you scroll, or beside them on a wide screen, so every choice shows straight away.",
     "Day and night colours, the coloured sun and moon dial, is now the fade. Clocks that used it keep the sun and moon and fade to the Midnight colours.",
-    "The day and night hints name the clock's city instead of saying \"there\"."
+    "The day and night hints name the clock's city instead of saying \"there\".",
+    "A new app icon: two clock faces, one in front of the other, for a second place's time."
   ],
   "fixed": [
     "A colour preset stays ticked after the background's opacity is changed."
