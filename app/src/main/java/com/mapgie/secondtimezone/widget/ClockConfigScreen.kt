@@ -419,7 +419,11 @@ fun ClockConfigScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            if (maxWidth > maxHeight) {
+            // Read here: the layout scopes below hide this one's maxWidth and maxHeight.
+            val wide = maxWidth > maxHeight
+            val besideWidth = minOf(maxHeight * 0.7f, 240.dp)
+            val aboveWidth = minOf(maxHeight * 0.24f, 170.dp)
+            if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     Box(
                         modifier = Modifier
@@ -430,7 +434,7 @@ fun ClockConfigScreen(
                         ClockPreview(
                             config = current,
                             daylight = previewDaylight,
-                            modifier = Modifier.width(minOf(maxHeight * 0.7f, 240.dp)),
+                            modifier = Modifier.width(besideWidth),
                         )
                     }
                     VerticalDivider()
@@ -450,7 +454,7 @@ fun ClockConfigScreen(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .padding(vertical = 12.dp)
-                            .width(minOf(maxHeight * 0.24f, 170.dp)),
+                            .width(aboveWidth),
                     )
                     // A line under the preview once the settings scroll beneath it.
                     HorizontalDivider(
