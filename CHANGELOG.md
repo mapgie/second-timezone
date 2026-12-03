@@ -17,6 +17,16 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.4.0-beta.1] - 2026-12-03
+
+### Added
+- On a wide, short widget the digital face puts the weekday over AM/PM to the left of the time, and the time difference or day/night icon over the date to the right, like a wall clock. A square widget keeps them under the time.
+
+### Changed
+- The digital face sits on a landscape panel fitted around the time, like a bedside clock's display, instead of a square. The digits take most of its height, and a wide widget gets a wide panel with bigger digits.
+- On the digital face, the Circle background is now a pill-shaped panel, and is labelled Pill.
+
+---
 ## [0.3.0-beta.1] - 2026-12-03
 
 ### Added
