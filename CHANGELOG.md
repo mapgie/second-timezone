@@ -17,6 +17,24 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.2.0-beta.1] - 2026-12-03
+
+### Added
+- Digital face: the time in digits with the date underneath, in the clock's own timezone.
+- Time format for digital clocks: follow the phone, 12-hour with AM/PM, or 24-hour.
+- Digital clocks can show seconds, and their digits resize to fit the widget.
+- Day-date face: a classic dial with the weekday beside the date, Sunday in red.
+- The label can be written on the face instead of under the clock.
+- A choice of fonts for the label on the face: sans, serif, condensed, small caps, mono, script or casual.
+
+### Changed
+- Faces are shown in rows of three in the clock settings, so long names no longer wrap.
+- New app icon: a clock.
+
+### Fixed
+- Background opacity now fades the clock's background, not only the label.
+
+---
 ## [0.1.0-beta.1] - 2026-12-03
 
 ### Added
