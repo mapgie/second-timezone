@@ -17,7 +17,9 @@ class ClockConfigTest {
             zoneId = "America/Argentina/Buenos_Aires",
             label = "Mum",
             showLabel = false,
-            face = ClockFace.NUMERALS,
+            marks = DialMarks.MINUTE_NUMERALS,
+            hands = HandStyle.ORBIT,
+            rim = DialRim.BAND,
             shape = DialShape.ROUNDED,
             faceColor = 0x80123456.toInt(),
             markColor = 0xFFABCDEF.toInt(),
@@ -192,13 +194,25 @@ class ClockConfigTest {
     }
 
     @Test
-    fun `face and shape ids are stable for storage`() {
+    fun `face, part and shape ids are stable for storage`() {
         assertEquals(
-            listOf("minimal", "classic", "bold", "numerals", "chronograph", "digital", "stacked", "lcd", "led"),
+            listOf("analogue", "digital", "stacked", "lcd", "led"),
             ClockFace.entries.map { it.id },
         )
+        // Also the drawables' names: tools/generate_clock_faces.py uses the same ids.
+        assertEquals(
+            listOf("none", "dots", "fives", "batons", "minutes", "railway", "quarters", "numerals",
+                "minutenumerals", "pilot", "chronograph"),
+            DialMarks.entries.map { it.id },
+        )
+        assertEquals(
+            listOf("rounded", "tapered", "block", "slender", "baton", "sword", "skeleton", "paddle",
+                "squiggle", "pointers", "orbit"),
+            HandStyle.entries.map { it.id },
+        )
+        assertEquals(listOf("none", "line", "band"), DialRim.entries.map { it.id })
         assertEquals(listOf("circle", "rounded", "none"), DialShape.entries.map { it.id })
-        assertNotNull(ClockFace.fromId("bold"))
+        assertNotNull(ClockFace.fromId("analogue"))
     }
 
     @Test
@@ -232,7 +246,7 @@ class ClockConfigTest {
     @Test
     fun `a clock on the old day-date face becomes classic with the day and date`() {
         val c = ClockConfig.decode("zone=UTC\nface=daydate")!!
-        assertEquals(ClockFace.CLASSIC, c.face)
+        assertEquals(AnalogueStyle.CLASSIC, c.matchingStyle)
         assertEquals(DateDisplay.DAY_DATE, c.date)
     }
 
@@ -289,5 +303,62 @@ class ClockConfigTest {
         assertTrue(c.labelOnFace)
         assertFalse(c.labelBelow)
         assertFalse(c.copy(showLabel = false).labelOnFace)
+    }
+
+    @Test
+    fun `a clock on one of the old analogue faces keeps its look as the preset of that name`() {
+        for (style in listOf(AnalogueStyle.MINIMAL, AnalogueStyle.CLASSIC, AnalogueStyle.BOLD, AnalogueStyle.NUMERALS, AnalogueStyle.CHRONOGRAPH)) {
+            val c = ClockConfig.decode("zone=UTC\nface=${style.id}")!!
+            assertEquals(ClockFace.ANALOGUE, c.face)
+            assertEquals(style.marks, c.marks)
+            assertEquals(style.hands, c.hands)
+            assertEquals(DialRim.NONE, c.rim)
+        }
+    }
+
+    @Test
+    fun `markings, hands and rim stored after the split win over the old face`() {
+        val c = ClockConfig.decode("zone=UTC\nface=bold\nmarks=none\nhands=orbit\nrim=line")!!
+        assertEquals(DialMarks.NONE, c.marks)
+        assertEquals(HandStyle.ORBIT, c.hands)
+        assertEquals(DialRim.LINE, c.rim)
+    }
+
+    @Test
+    fun `a new clock is the classic look`() {
+        assertEquals(AnalogueStyle.CLASSIC, tokyo.matchingStyle)
+    }
+
+    @Test
+    fun `a preset sets markings, hands and rim and nothing else`() {
+        val start = tokyo.copy(face = ClockFace.LCD, shape = DialShape.ROUNDED, showSeconds = true)
+        val c = start.withStyle(AnalogueStyle.POP)
+        assertEquals(ClockFace.ANALOGUE, c.face)
+        assertEquals(AnalogueStyle.POP, c.matchingStyle)
+        assertEquals(start.copy(face = ClockFace.ANALOGUE, marks = c.marks, hands = c.hands, rim = c.rim), c)
+    }
+
+    @Test
+    fun `a look of one's own matches no preset, and a digital face none at all`() {
+        assertNull(tokyo.copy(hands = HandStyle.SQUIGGLE).matchingStyle)
+        assertNull(tokyo.copy(face = ClockFace.DIGITAL).matchingStyle)
+    }
+
+    @Test
+    fun `no two presets give the same look`() {
+        val looks = AnalogueStyle.entries.map { Triple(it.marks, it.hands, it.rim) }
+        assertEquals(looks.size, looks.toSet().size)
+    }
+
+    @Test
+    fun `preset ids never read as another face`() {
+        AnalogueStyle.entries.forEach { assertNull(ClockFace.fromId(it.id)) }
+    }
+
+    @Test
+    fun `the markings follow the edge only on the squircle background`() {
+        assertTrue(tokyo.copy(shape = DialShape.ROUNDED).squircleDial)
+        assertFalse(tokyo.copy(shape = DialShape.CIRCLE).squircleDial)
+        assertFalse(tokyo.copy(shape = DialShape.NONE).squircleDial)
     }
 }

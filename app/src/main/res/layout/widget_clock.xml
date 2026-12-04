@@ -24,6 +24,18 @@
             android:src="@drawable/clock_bg_circle"
             android:tint="@color/clock_preview_face" />
 
+        <!-- The rim round the dial's edge, when chosen: under the hands, the same size as
+             the dial (centerInside, as above). ClockRemoteViews sets the shape and colour. -->
+        <ImageView
+            android:id="@+id/clock_rim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerInside"
+            android:src="@drawable/clock_rim_line"
+            android:tint="@color/clock_preview_marks"
+            android:visibility="gone" />
+
         <!-- The label written on the face, when chosen: one view per font, since a widget
              cannot change a view's font. ClockRemoteViews shows the chosen one, sizes it
              and lifts it above the centre per widget size. -->
@@ -213,11 +225,11 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:importantForAccessibility="no"
-            android:dial="@drawable/clock_dial_classic"
+            android:dial="@drawable/clock_marks_minutes"
             android:dialTint="@color/clock_preview_marks"
-            android:hand_hour="@drawable/clock_hour_classic"
+            android:hand_hour="@drawable/clock_hour_tapered"
             android:hand_hourTint="@color/clock_preview_hands"
-            android:hand_minute="@drawable/clock_minute_classic"
+            android:hand_minute="@drawable/clock_minute_tapered"
             android:hand_minuteTint="@color/clock_preview_hands" />
     </FrameLayout>
 

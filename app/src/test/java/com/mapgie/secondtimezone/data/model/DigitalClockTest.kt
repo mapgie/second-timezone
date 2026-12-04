@@ -250,7 +250,7 @@ class DigitalClockTest {
     @Test
     fun `on the digital face the circle background is called a pill`() {
         assertEquals("Pill", DialShape.CIRCLE.labelFor(ClockFace.DIGITAL))
-        assertEquals("Circle", DialShape.CIRCLE.labelFor(ClockFace.CLASSIC))
+        assertEquals("Circle", DialShape.CIRCLE.labelFor(ClockFace.ANALOGUE))
         assertEquals("Rounded", DialShape.ROUNDED.labelFor(ClockFace.DIGITAL))
     }
 

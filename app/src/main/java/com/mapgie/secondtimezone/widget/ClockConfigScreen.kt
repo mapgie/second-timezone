@@ -75,12 +75,16 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mapgie.secondtimezone.data.model.AnalogueStyle
 import com.mapgie.secondtimezone.data.model.ClockConfig
 import com.mapgie.secondtimezone.data.model.ClockFace
 import com.mapgie.secondtimezone.data.model.ClockPalette
 import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
+import com.mapgie.secondtimezone.data.model.DialMarks
+import com.mapgie.secondtimezone.data.model.DialRim
 import com.mapgie.secondtimezone.data.model.DialShape
+import com.mapgie.secondtimezone.data.model.HandStyle
 import com.mapgie.secondtimezone.data.model.DigitalStyle
 import com.mapgie.secondtimezone.data.model.HourFormat
 import com.mapgie.secondtimezone.data.model.LabelFont
@@ -256,6 +260,43 @@ fun ClockConfigScreen(
             })
             if (current.redrawnEveryMinute) {
                 RedrawNotice(allowed = redrawAllowed, onAllow = { openRedrawSettings(context) })
+            }
+
+            if (!current.face.isDigital) {
+                // A ready-made look, then each part on its own: picking a preset sets all three.
+                SectionHeader("Style")
+                LookPicker(
+                    options = AnalogueStyle.entries,
+                    selected = current.matchingStyle,
+                    label = { it.label },
+                    look = { current.withStyle(it) },
+                    onPick = { style -> viewModel.update { it.withStyle(style) } },
+                )
+                SectionHeader("Markings")
+                LookPicker(
+                    options = DialMarks.entries,
+                    selected = current.marks,
+                    label = { it.label },
+                    look = { current.copy(marks = it) },
+                    onPick = { marks -> viewModel.update { it.copy(marks = marks) } },
+                )
+                SectionHeader("Hands")
+                LookPicker(
+                    options = HandStyle.entries,
+                    selected = current.hands,
+                    label = { it.label },
+                    look = { current.copy(hands = it) },
+                    onPick = { hands -> viewModel.update { it.copy(hands = hands) } },
+                )
+                SectionHeader("Rim")
+                LookPicker(
+                    options = DialRim.entries,
+                    selected = current.rim,
+                    label = { it.label },
+                    look = { current.copy(rim = it) },
+                    onPick = { rim -> viewModel.update { it.copy(rim = rim) } },
+                )
+                if (current.rim != DialRim.NONE) Hint("In the markings' colour.")
             }
 
             if (current.face == ClockFace.DIGITAL) {
@@ -706,6 +747,60 @@ private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
         // Keep a short last row's cards the same width as the others.
         repeat(3 - row.size) { Spacer(Modifier.weight(1f).padding(4.dp)) }
     } }
+}
+
+/**
+ * A scrolling row of small live clocks, one per option, each showing this clock with that
+ * option ([look]), so the choice is made by eye. [selected] is null when none matches.
+ */
+@Composable
+private fun <T> LookPicker(
+    options: List<T>,
+    selected: T?,
+    label: (T) -> String,
+    look: (T) -> ClockConfig,
+    onPick: (T) -> Unit,
+) {
+    LazyRow(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items(options) { option ->
+            val isSelected = option == selected
+            Column(
+                modifier = Modifier
+                    .width(96.dp)
+                    .border(
+                        BorderStroke(
+                            if (isSelected) 2.dp else 1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        RoundedCornerShape(12.dp),
+                    )
+                    .semantics { role = Role.RadioButton; this.selected = isSelected }
+                    .clickable { onPick(option) }
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                ClockPreview(
+                    config = look(option),
+                    showLabelRow = false,
+                    modifier = Modifier.size(64.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    if (isSelected) {
+                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                    }
+                    Text(
+                        label(option),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

@@ -4,7 +4,9 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Nine faces:** Minimal, Classic, Bold, Numerals and Chronograph with hands; Digital, Stacked (hours over minutes), and seven-segment LCD and LED with digits. Circle, rounded square or no background, with adjustable opacity.
+- **Build your own analogue face** from 11 markings (none, dots, fives, batons, minutes, railway, quarter numerals, all the hour numerals, minute numerals, pilot, chronograph), 11 hands (from tapered and sword to a wavy squiggle, or no hands at all: pointers or orbiting dots) and a rim (none, a line or a band). Or start from one of ten presets: Minimal, Classic, Bold, Numerals, Chronograph, Pilot, Wall clock, Station, Pop and Orbit.
+- **Digital faces too:** Digital, Stacked (hours over minutes), and seven-segment LCD and LED.
+- **Circle, squircle or no background**, with adjustable opacity. On the squircle the markings follow its edge, as on a square wall clock.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
 - **Fade to night colours.** Pick a second set of colours for the night and the face fades to them over the hour around 18:00 there, and back around 6:00. The background blends in steps; the hands and time switch once, to whichever set reads better.
@@ -42,9 +44,11 @@ Requires Android 12 (API 31) or later.
 
 ### Adding a face
 
-1. Add a function to `tools/generate_clock_faces.py` returning the dial, hour, minute and second paths, and register it in `FACES`. It takes `date`: with it, clear 3 o'clock for the date window.
-2. Run `python3 tools/generate_clock_faces.py`.
-3. Add the face to `ClockFace` (`data/model/ClockConfig.kt`) and its drawables to `widget/ClockFaceResources.kt`.
+An analogue face is three parts chosen apart: markings, hands and rim.
+
+1. Add a function to `tools/generate_clock_faces.py` and register it in `MARKS`, `HANDS` or `RIMS`. Markings take `date`: with it, clear 3 o'clock for the date window. Place markings with `polar`, `radial_line`, `ring_d` and `numeral` so they follow the squircle's edge too, and keep them inside radius 90, where a rim goes.
+2. Run `python3 tools/generate_clock_faces.py`. It also writes `widget/GeneratedFaceDrawables.kt`, the table from the settings to the drawables.
+3. Add the entry to `DialMarks`, `HandStyle` or `DialRim` (`data/model/ClockConfig.kt`) with the same id, in the same order. For a ready-made look, add an `AnalogueStyle`.
 
 Everything is drawn in white on a 200 x 200 viewport centred on (100, 100); colour comes from tints at runtime.
 

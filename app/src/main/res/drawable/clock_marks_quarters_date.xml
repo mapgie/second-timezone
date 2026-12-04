@@ -20,7 +20,7 @@
         android:pathData="M1.2,4.2C1.2,1.8 3,0.6 5.1,0.6C7.3,0.6 8.9,2 8.9,4.1C8.9,7.6 1.2,10.6 1.2,15.4L9,15.4" />
     </group>
     <path android:fillColor="#FFFFFFFF" android:pathData="M181.4,100a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0Z" />
-    <group android:translateX="93.12" android:translateY="163" android:scaleX="1.38" android:scaleY="1.38">
+    <group android:translateX="93.13" android:translateY="163" android:scaleX="1.38" android:scaleY="1.38">
         <path android:strokeColor="#FFFFFFFF"
         android:strokeWidth="2.33"
         android:strokeLineCap="round"
