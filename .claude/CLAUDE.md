@@ -86,6 +86,7 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - All colour-coded states must also communicate via shape or label (not colour alone) — the Blue & Orange theme exists for red-green colour blindness (~9% of users)
 - Minimum tap target: 44x44dp
 - Never use `fallbackToDestructiveMigration` in the Room database config
+- A library added to `gradle/libs.versions.toml` is also listed in `ui/screens/licenses/LicensesScreen.kt` in the same PR (CI's licence sync check fails otherwise)
 - **Never use en dashes (–) or em dashes (—) in user-facing text.** They read as robotic. Use a period, colon, or reword the sentence instead. Hyphens in genuine compound words ("in-app", "4-digit", "built-in") are fine.
 - Never hardcode colours in `TextStyle` / typography — let `MaterialTheme` propagate `LocalContentColor`
 
