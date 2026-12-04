@@ -43,7 +43,7 @@ class TimeWindowTest {
         val digital = both.copy(face = ClockFace.DIGITAL)
         assertFalse(digital.hasTimeWindow)
         assertEquals(TimeInDigits.PHONE, digital.timeInDigits)
-        assertTrue(digital.copy(face = ClockFace.CLASSIC).hasTimeWindow)
+        assertTrue(digital.copy(face = ClockFace.ANALOGUE).hasTimeWindow)
     }
 
     @Test

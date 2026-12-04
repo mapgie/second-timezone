@@ -7,7 +7,6 @@ import androidx.annotation.IdRes
 import androidx.annotation.LayoutRes
 import com.mapgie.secondtimezone.R
 import com.mapgie.secondtimezone.data.model.ClockConfig
-import com.mapgie.secondtimezone.data.model.ClockFace
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
 import com.mapgie.secondtimezone.data.model.deviceZone
 import com.mapgie.secondtimezone.data.model.isDaytime
@@ -18,40 +17,32 @@ import com.mapgie.secondtimezone.data.model.LabelFont
 import java.time.Instant
 import java.time.ZoneId
 
-/** The generated drawables (tools/generate_clock_faces.py) for one face. */
+/**
+ * The generated drawables (tools/generate_clock_faces.py) an analogue clock is drawn with:
+ * its markings, hands and rim, each as chosen, in the background's shape.
+ */
 data class FaceDrawables(
+    /** The markings, with 3 o'clock cleared when the clock has a date window. */
     @DrawableRes val dial: Int,
-    /** The dial with 3 o'clock cleared for the date window. */
-    @DrawableRes val datedDial: Int,
     @DrawableRes val hour: Int,
     @DrawableRes val minute: Int,
     @DrawableRes val second: Int,
+    /** The ring round the edge, or null for none. */
+    @DrawableRes val rim: Int?,
 )
 
-/** Null for the digital face, which has no dial or hands. */
-val ClockFace.drawables: FaceDrawables?
-    get() = when (this) {
-        ClockFace.MINIMAL -> FaceDrawables(
-            R.drawable.clock_dial_minimal, R.drawable.clock_dial_minimal_date, R.drawable.clock_hour_minimal,
-            R.drawable.clock_minute_minimal, R.drawable.clock_second_minimal,
+/** Null for a digital face, which has no dial or hands. */
+val ClockConfig.drawables: FaceDrawables?
+    get() {
+        if (face.isDigital) return null
+        val hands = handDrawables(hands)
+        return FaceDrawables(
+            dial = marksDrawable(marks, squircleDial, hasDateWindow),
+            hour = hands[0],
+            minute = hands[1],
+            second = hands[2],
+            rim = rimDrawable(rim, squircleDial),
         )
-        ClockFace.CLASSIC -> FaceDrawables(
-            R.drawable.clock_dial_classic, R.drawable.clock_dial_classic_date, R.drawable.clock_hour_classic,
-            R.drawable.clock_minute_classic, R.drawable.clock_second_classic,
-        )
-        ClockFace.BOLD -> FaceDrawables(
-            R.drawable.clock_dial_bold, R.drawable.clock_dial_bold_date, R.drawable.clock_hour_bold,
-            R.drawable.clock_minute_bold, R.drawable.clock_second_bold,
-        )
-        ClockFace.NUMERALS -> FaceDrawables(
-            R.drawable.clock_dial_numerals, R.drawable.clock_dial_numerals_date, R.drawable.clock_hour_numerals,
-            R.drawable.clock_minute_numerals, R.drawable.clock_second_numerals,
-        )
-        ClockFace.CHRONOGRAPH -> FaceDrawables(
-            R.drawable.clock_dial_chronograph, R.drawable.clock_dial_chronograph_date, R.drawable.clock_hour_chronograph,
-            R.drawable.clock_minute_chronograph, R.drawable.clock_second_chronograph,
-        )
-        ClockFace.DIGITAL, ClockFace.STACKED, ClockFace.LCD, ClockFace.LED -> null
     }
 
 /** The layout view that writes the on-face label in this font (see widget_clock.xml). */

@@ -132,11 +132,10 @@ object ClockRemoteViews {
         // after the toggle is turned off. A different layout forces a fresh inflate.
         val layout = if (config.secondsShown) R.layout.widget_clock_seconds else R.layout.widget_clock
         val views = RemoteViews(context.packageName, layout)
-        val face = checkNotNull(config.face.drawables) { "${config.face} has no hands" }
+        val face = checkNotNull(config.drawables) { "${config.face} has no hands" }
 
         // The dated dial leaves 3 o'clock clear for the window.
-        val dial = if (config.hasDateWindow) face.datedDial else face.dial
-        views.setIcon(R.id.clock, "setDial", Icon.createWithResource(context, dial))
+        views.setIcon(R.id.clock, "setDial", Icon.createWithResource(context, face.dial))
         views.setIcon(R.id.clock, "setHourHand", Icon.createWithResource(context, face.hour))
         views.setIcon(R.id.clock, "setMinuteHand", Icon.createWithResource(context, face.minute))
         views.setColorStateList(R.id.clock, "setDialTintList", tint(config.markColor))
@@ -147,6 +146,7 @@ object ClockRemoteViews {
             views.setColorStateList(R.id.clock, "setSecondHandTintList", tint(config.secondColor))
         }
         views.setString(R.id.clock, "setTimeZone", config.zoneId)
+        applyRim(views, config, face.rim)
 
         applyDateWindow(context, views, config, date, now)
         applySubDial(views, config, subDial, now)
@@ -154,6 +154,20 @@ object ClockRemoteViews {
         applyFaceLabel(views, config, faceLabel)
         applyCommon(context, views, appWidgetId, config)
         return views
+    }
+
+    /**
+     * The ring round the edge, under the hands, coloured like the markings. Set either way:
+     * the host re-applies an update onto the views it has, so a rim turned off would linger.
+     */
+    private fun applyRim(views: RemoteViews, config: ClockConfig, rim: Int?) {
+        if (rim == null) {
+            views.setViewVisibility(R.id.clock_rim, View.GONE)
+            return
+        }
+        views.setViewVisibility(R.id.clock_rim, View.VISIBLE)
+        views.setImageViewResource(R.id.clock_rim, rim)
+        views.setColorStateList(R.id.clock_rim, "setImageTintList", tint(config.markColor))
     }
 
     private fun applyDateWindow(context: Context, views: RemoteViews, config: ClockConfig, date: DateWindow?, now: Instant) {

@@ -1,30 +1,40 @@
 #!/usr/bin/env python3
 """
-Generates the clock face vector drawables in app/src/main/res/drawable/.
+Generates the analogue clock's vector drawables in app/src/main/res/drawable/, and the
+table that maps them to the settings (widget/GeneratedFaceDrawables.kt).
 
-Every face is four drawables, all on the same 200x200 viewport centred on
-(100, 100) and the same intrinsic size, because AnalogClock centres each one on
-the view and rotates the hands around that centre:
+An analogue clock is put together from three independent parts, each a setting
+(data/model/ClockConfig.kt):
 
-    clock_dial_<face>.xml      the markings (hands excluded)
-    clock_dial_<face>_date.xml the same, with 3 o'clock cleared for the date window
-    clock_hour_<face>.xml      hour hand, pointing at 12
-    clock_minute_<face>.xml    minute hand, pointing at 12, carries the centre cap
-    clock_second_<face>.xml    second hand, pointing at 12, carries its own cap
+    markings  clock_marks_<id>[_sq][_date].xml   the dial, drawn by AnalogClock
+    hands     clock_hour_<id>.xml, clock_minute_<id>.xml, clock_second_<id>.xml
+    rim       clock_rim_<id>[_sq].xml            a ring round the edge, under the hands
 
-Everything is drawn in white. The widget colours each layer with a tint list
-(SRC_IN), so one set of shapes serves every colour choice.
+Every drawable is on the same 200x200 viewport centred on (100, 100) and has the same
+intrinsic size, because AnalogClock centres each one on the view and rotates the hands
+around that centre. Hands point at 12. The minute hand carries the centre cap and the
+second hand its own.
 
-The face ids here must match ClockFace in data/model/ClockConfig.kt and the
-resource map in widget/ClockFaceResources.kt.
+Markings come in four versions: on a circle, or following the edge of the squircle
+background (_sq), each with 3 o'clock cleared for the date window (_date) or not. Rims
+come in a circle and a squircle version. Everything stays inside radius 90 (further
+out in the squircle's corners), so a rim fits round any markings.
+
+Everything is drawn in white. The widget colours each layer with a tint list (SRC_IN),
+so one set of shapes serves every colour choice.
+
+The ids here must match DialMarks, HandStyle and DialRim in data/model/ClockConfig.kt.
 
 Run from the repo root:  python3 tools/generate_clock_faces.py
 """
 
 import math
+from contextlib import contextmanager
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "app" / "src" / "main" / "res" / "drawable"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "app" / "src" / "main" / "res" / "drawable"
+TABLE = ROOT / "app" / "src" / "main" / "java" / "com" / "mapgie" / "secondtimezone" / "widget" / "GeneratedFaceDrawables.kt"
 
 # Large intrinsic size: AnalogClock only ever scales its drawables down to fit,
 # never up, so this sets the biggest the clock can draw.
@@ -53,7 +63,9 @@ def f(x: float) -> str:
     return "0" if s in ("-0", "") else s
 
 
-def fill(d: str) -> str:
+def fill(d: str, even_odd: bool = False) -> str:
+    if even_odd:
+        return f'    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="{d}" />\n'
     return f'    <path android:fillColor="#FFFFFFFF" android:pathData="{d}" />\n'
 
 
@@ -67,10 +79,52 @@ def stroke(d: str, width: float, cap: str = "round") -> str:
     )
 
 
-def polar(r: float, deg: float) -> tuple[float, float]:
+# An empty dial still has to be a dial: AnalogClock scales the hands by the dial's
+# intrinsic size, so it is the full-size vector with one invisible path in it.
+EMPTY = '    <path android:fillColor="#00000000" android:pathData="M100,100h0.01" />\n'
+
+
+# ── Shape ───────────────────────────────────────────────────────────────────
+# The squircle background is the superellipse |x|^n + |y|^n = EDGE^n. On it the markings
+# follow the edge: each point moves out along its radius by as much as the edge does
+# there, so a tick keeps its length and its distance in from the edge, and the corners
+# fill out as on a square wall clock. On the axes the two shapes meet, so the date window,
+# sub-dial and label sit where they do on a circle.
+
+EDGE = 99.5
+SQUIRCLE_N = 4.0
+_squircle = False
+
+
+@contextmanager
+def following_squircle():
+    global _squircle
+    _squircle = True
+    try:
+        yield
+    finally:
+        _squircle = False
+
+
+def squircle_edge(deg: float) -> float:
+    """Distance from the centre to the squircle's edge, deg clockwise from 12."""
+    a = math.radians(deg)
+    s, c = abs(math.sin(a)), abs(math.cos(a))
+    return EDGE / (s ** SQUIRCLE_N + c ** SQUIRCLE_N) ** (1 / SQUIRCLE_N)
+
+
+def plain_polar(r: float, deg: float) -> tuple[float, float]:
     """Point at radius r, angle deg measured clockwise from 12 o'clock."""
     a = math.radians(deg)
     return C + r * math.sin(a), C - r * math.cos(a)
+
+
+def polar(r: float, deg: float, follow: float = 1.0) -> tuple[float, float]:
+    """As plain_polar, but on a squircle dial pushed out to follow its edge, by [follow]
+    of the way: less for something wide, which would otherwise reach the ticks."""
+    if _squircle:
+        r += (squircle_edge(deg) - EDGE) * follow
+    return plain_polar(r, deg)
 
 
 def circle_d(cx: float, cy: float, r: float) -> str:
@@ -81,11 +135,239 @@ def circle_d(cx: float, cy: float, r: float) -> str:
     )
 
 
+def ring_d(r: float, steps: int = 240) -> str:
+    """A closed ring at radius r: a circle, or on a squircle dial the edge moved in."""
+    if not _squircle:
+        return circle_d(C, C, r)
+    pts = [polar(r, i * 360 / steps) for i in range(steps)]
+    return "M" + "L".join(f"{f(x)},{f(y)}" for x, y in pts) + "Z"
+
+
 def radial_line(r1: float, r2: float, deg: float) -> str:
     x1, y1 = polar(r1, deg)
     x2, y2 = polar(r2, deg)
     return f"M{f(x1)},{f(y1)}L{f(x2)},{f(y2)}"
 
+
+def dot(r: float, deg: float, size: float) -> str:
+    x, y = polar(r, deg)
+    return fill(circle_d(x, y, size))
+
+
+def polygon(points) -> str:
+    return "M" + "L".join(f"{f(x)},{f(y)}" for x, y in points) + "Z"
+
+
+# ── Numerals ────────────────────────────────────────────────────────────────
+# Stroke digits in a 10 x 16 box (origin top-left).
+
+DIGITS = {
+    "0": "M5,0.6C7.6,0.6 9,3.6 9,8C9,12.4 7.6,15.4 5,15.4C2.4,15.4 1,12.4 1,8C1,3.6 2.4,0.6 5,0.6Z",
+    "1": "M2.6,3.2L5.6,0.6L5.6,15.4",
+    "2": "M1.2,4.2C1.2,1.8 3,0.6 5.1,0.6C7.3,0.6 8.9,2 8.9,4.1C8.9,7.6 1.2,10.6 1.2,15.4L9,15.4",
+    "3": "M1.4,2.2C2.4,1.1 3.7,0.6 5.1,0.6C7.3,0.6 8.7,1.9 8.7,3.9C8.7,6 7.1,7.5 4.6,7.5"
+         "C7.4,7.5 9.2,9.1 9.2,11.4C9.2,13.8 7.3,15.4 4.9,15.4C3.3,15.4 1.9,14.8 0.9,13.6",
+    "4": "M7,15.4L7,0.8L0.8,10.8L9.4,10.8",
+    "5": "M8.6,0.6L2.3,0.6L1.6,7.3C2.6,6.4 3.8,6 5,6C7.5,6 9.2,7.8 9.2,10.6"
+         "C9.2,13.5 7.3,15.4 4.8,15.4C3.2,15.4 1.8,14.8 0.9,13.7",
+    "6": "M8.2,1.6C5.3,-0.3 1.1,1.4 1.1,10.6" + "M0.9,11.2a4.15,4.15 0 1,0 8.3,0a4.15,4.15 0 1,0 -8.3,0",
+    "7": "M0.9,0.6L9.1,0.6C6.4,4.6 4.6,9.6 4,15.4",
+    "8": "M1.4,4.2a3.6,3.6 0 1,0 7.2,0a3.6,3.6 0 1,0 -7.2,0"
+         "M1.1,11.6a3.9,3.9 0 1,0 7.8,0a3.9,3.9 0 1,0 -7.8,0",
+    "9": "M1.8,14.4C4.7,16.3 8.9,14.6 8.9,5.4" + "M0.8,4.8a4.15,4.15 0 1,0 8.3,0a4.15,4.15 0 1,0 -8.3,0",
+}
+DIGIT_W, DIGIT_H, DIGIT_GAP = 10.0, 16.0, 2.0
+
+
+def numeral_group(text: str, cx: float, cy: float, height: float, width: float) -> str:
+    scale = height / DIGIT_H
+    total_w = len(text) * DIGIT_W + (len(text) - 1) * DIGIT_GAP
+    out = ""
+    for i, ch in enumerate(text):
+        ox = cx + (i * (DIGIT_W + DIGIT_GAP) - total_w / 2) * scale
+        oy = cy - height / 2
+        out += (
+            f'    <group android:translateX="{f(ox)}" android:translateY="{f(oy)}"'
+            f' android:scaleX="{f(scale)}" android:scaleY="{f(scale)}">\n'
+            + "    " + stroke(DIGITS[ch], width / scale)
+            + "    </group>\n"
+        )
+    return out
+
+
+def numeral(text: str, r: float, deg: float, height: float, width: float) -> str:
+    """Numerals upright, centred at radius r and angle deg. On a squircle they move out
+    a little over half as far as the edge: a numeral is wider than a tick."""
+    x, y = polar(r, deg, follow=0.55)
+    return numeral_group(text, x, y, height, width)
+
+
+# ── Markings ────────────────────────────────────────────────────────────────
+# Each takes `date`: with it, whatever lies on the date window's spot at 3 o'clock
+# (DateWindow.kt: centre 46 to 56 units out, right edge within 77) is cut back or left out.
+
+def marks_none(date=False):
+    return EMPTY
+
+
+def marks_dots(date=False):
+    out = ""
+    for h in range(12):
+        big = h % 3 == 0 and not (date and h == 3)
+        out += dot(82, h * 30, 5.0 if big else 2.8)
+    return out
+
+
+def marks_fives(date=False):
+    """Twelve even ticks, one every five minutes, and nothing between."""
+    out = ""
+    for h in range(12):
+        inner = 82 if date and h == 3 else 77
+        out += stroke(radial_line(inner, 89, h * 30), 2.6, "butt")
+    return out
+
+
+def marks_batons(date=False):
+    out = ""
+    for h in range(12):
+        if date and h == 3:
+            out += stroke(radial_line(79, 86, h * 30), 11, "butt")
+        elif h % 3 == 0:
+            out += stroke(radial_line(62, 86, h * 30), 11, "butt")
+        else:
+            out += stroke(radial_line(72, 86, h * 30), 5.5, "butt")
+    return out
+
+
+def marks_minutes(date=False):
+    """A tick for every minute, long ones every five."""
+    out = ""
+    for m in range(60):
+        if date and m == 15:
+            out += stroke(radial_line(84, 89, m * 6), 3.6, "butt")
+        elif m % 5 == 0:
+            out += stroke(radial_line(73, 89, m * 6), 3.6, "butt")
+        else:
+            out += stroke(radial_line(84, 89, m * 6), 1.2, "butt")
+    return out
+
+
+def marks_railway(date=False):
+    """A railway-station minute track: two rings with the minutes between, bars every five."""
+    out = stroke(ring_d(82), 1.0) + stroke(ring_d(89), 1.0)
+    for m in range(60):
+        if m % 5 == 0:
+            inner = 82 if date and m == 15 else 74
+            out += stroke(radial_line(inner, 89, m * 6), 3.4, "butt")
+        else:
+            out += stroke(radial_line(82, 89, m * 6), 1.0, "butt")
+    return out
+
+
+def marks_quarters(date=False):
+    """12, 3, 6 and 9, with dots for the other hours."""
+    out = numeral("12", 74, 0, 22, 3.2)
+    if date:
+        # The window takes the 3's place, as on a watch; a small dot keeps the hour.
+        out += dot(84, 90, 2.6)
+    else:
+        out += numeral("3", 72, 90, 22, 3.2)
+    out += numeral("6", 74, 180, 22, 3.2)
+    out += numeral("9", 72, 270, 22, 3.2)
+    for h in range(12):
+        if h % 3:
+            out += dot(80, h * 30, 2.6)
+    return out
+
+
+def marks_numerals(date=False):
+    """Every hour as a numeral, with a minute track round the edge, like a wall clock."""
+    out = ""
+    for h in range(12):
+        if date and h == 3:
+            continue
+        out += numeral(str(h or 12), 71, h * 30, 16, 2.6)
+    for m in range(60):
+        if m % 5 == 0:
+            out += stroke(radial_line(85, 90, m * 6), 2.2, "butt")
+        else:
+            out += stroke(radial_line(87, 90, m * 6), 0.9, "butt")
+    return out
+
+
+def marks_minute_numerals(date=False):
+    """5 to 60 round the dial for the minutes, as on a chronograph's bezel."""
+    out = ""
+    for i in range(12):
+        if date and i == 3:
+            continue
+        out += numeral(str(i * 5 or 60), 73, i * 30, 12, 2.2)
+    for m in range(60):
+        if m % 5 == 0:
+            out += stroke(radial_line(84, 90, m * 6), 2.2, "butt")
+        else:
+            out += stroke(radial_line(86.5, 90, m * 6), 0.9, "butt")
+    return out
+
+
+def marks_pilot(date=False):
+    """A triangle at 12, batons for the hours and a minute track, as on a pilot's watch."""
+    tip, base, half = 68, 89, 8.5
+    out = fill(polygon([polar(tip, 0), polar(base, -half * 0.65), polar(base, half * 0.65)]))
+    for h in range(1, 12):
+        inner = 82 if date and h == 3 else 74
+        out += stroke(radial_line(inner, 89, h * 30), 4.2, "butt")
+    for m in range(60):
+        if m % 5:
+            out += stroke(radial_line(85, 89, m * 6), 1.1, "butt")
+    return out
+
+
+def marks_chronograph(date=False):
+    """Sports-chronograph dial: a quarter-second track with longer lines every five
+    seconds, and baton indices. With the date, 3 o'clock is left nearly empty for the
+    live date window (widget/ClockRemoteViews.kt)."""
+    out = stroke(ring_d(90), 0.6)
+    # Quarter-second track: 240 divisions, longer every second, longer still every five.
+    for i in range(240):
+        if i % 20 == 0:
+            out += stroke(radial_line(81.5, 90, i * 1.5), 1.3, "butt")
+        elif i % 4 == 0:
+            out += stroke(radial_line(84.5, 90, i * 1.5), 0.9, "butt")
+        else:
+            out += stroke(radial_line(87.5, 90, i * 1.5), 0.4, "butt")
+    for h in range(12):
+        if h == 0:
+            for side in (-1, 1):
+                x1, y1 = polar(62, 0)
+                x2, y2 = polar(78, 0)
+                out += stroke(f"M{f(x1 + side * 3.2)},{f(y1)}L{f(x2 + side * 3.2)},{f(y2)}", 3.4, "butt")
+        elif h == 3 and date:
+            # The date window sits here; a short index keeps the hour readable.
+            out += stroke(radial_line(77, 79, 90), 3.4, "butt")
+        else:
+            out += stroke(radial_line(64, 78, h * 30), 3.4, "butt")
+    return out
+
+
+# (Kotlin enum entry, id, builder). The order is the order in DialMarks.
+MARKS = [
+    ("NONE", "none", marks_none),
+    ("DOTS", "dots", marks_dots),
+    ("FIVES", "fives", marks_fives),
+    ("BATONS", "batons", marks_batons),
+    ("MINUTES", "minutes", marks_minutes),
+    ("RAILWAY", "railway", marks_railway),
+    ("QUARTERS", "quarters", marks_quarters),
+    ("NUMERALS", "numerals", marks_numerals),
+    ("MINUTE_NUMERALS", "minutenumerals", marks_minute_numerals),
+    ("PILOT", "pilot", marks_pilot),
+    ("CHRONOGRAPH", "chronograph", marks_chronograph),
+]
+
+
+# ── Hands ───────────────────────────────────────────────────────────────────
+# Each returns (hour, minute, second), pointing at 12.
 
 def tapered_hand(length: float, base: float, tail: float = 0.0, tip: float = 0.0) -> str:
     """A hand pointing up: base width at the centre, narrowing to tip width at length."""
@@ -108,167 +390,242 @@ def bar_hand(length: float, width: float, tail: float = 0.0) -> str:
     return stroke(f"M{f(C)},{f(C + tail)}L{f(C)},{f(C - length)}", width)
 
 
-# ── Numerals ────────────────────────────────────────────────────────────────
-# Stroke digits in a 10 x 16 box (origin top-left). Only 1, 2, 3, 6 and 9 are
-# needed for the quarter numerals.
-
-DIGITS = {
-    "1": "M2.6,3.2L5.6,0.6L5.6,15.4",
-    "2": "M1.2,4.2C1.2,1.8 3,0.6 5.1,0.6C7.3,0.6 8.9,2 8.9,4.1C8.9,7.6 1.2,10.6 1.2,15.4L9,15.4",
-    "3": "M1.4,2.2C2.4,1.1 3.7,0.6 5.1,0.6C7.3,0.6 8.7,1.9 8.7,3.9C8.7,6 7.1,7.5 4.6,7.5"
-         "C7.4,7.5 9.2,9.1 9.2,11.4C9.2,13.8 7.3,15.4 4.9,15.4C3.3,15.4 1.9,14.8 0.9,13.6",
-    "6": "M8.2,1.6C5.3,-0.3 1.1,1.4 1.1,10.6" + "M0.9,11.2a4.15,4.15 0 1,0 8.3,0a4.15,4.15 0 1,0 -8.3,0",
-    "9": "M1.8,14.4C4.7,16.3 8.9,14.6 8.9,5.4" + "M0.8,4.8a4.15,4.15 0 1,0 8.3,0a4.15,4.15 0 1,0 -8.3,0",
-}
-DIGIT_W, DIGIT_H, DIGIT_GAP = 10.0, 16.0, 2.0
+def thin_second(length: float, width: float, tail: float, cap: float) -> str:
+    return stroke(f"M{f(C)},{f(C + tail)}L{f(C)},{f(C - length)}", width, "butt") + fill(circle_d(C, C, cap))
 
 
-def numeral_group(text: str, cx: float, cy: float, height: float, width: float) -> str:
-    scale = height / DIGIT_H
-    total_w = len(text) * DIGIT_W + (len(text) - 1) * DIGIT_GAP
-    out = ""
-    for i, ch in enumerate(text):
-        ox = cx + (i * (DIGIT_W + DIGIT_GAP) - total_w / 2) * scale
-        oy = cy - height / 2
-        out += (
-            f'    <group android:translateX="{f(ox)}" android:translateY="{f(oy)}"'
-            f' android:scaleX="{f(scale)}" android:scaleY="{f(scale)}">\n'
-            + "    " + stroke(DIGITS[ch], width / scale)
-            + "    </group>\n"
-        )
-    return out
+def sword_points(length: float, base: float, belly: float, tail: float):
+    """A sword pointing up: slim at the pivot, widest about three quarters out, then a point."""
+    shoulder = C - 0.74 * length
+    return [
+        (C - base * 0.35, C + tail), (C - base / 2, C), (C - belly / 2, shoulder),
+        (C, C - length),
+        (C + belly / 2, shoulder), (C + base / 2, C), (C + base * 0.35, C + tail),
+    ]
 
 
-# ── Faces ───────────────────────────────────────────────────────────────────
+def rounded_rect(x0: float, y0: float, x1: float, y1: float, r: float) -> str:
+    return (
+        f"M{f(x0 + r)},{f(y0)}L{f(x1 - r)},{f(y0)}A{f(r)},{f(r)} 0 0,1 {f(x1)},{f(y0 + r)}"
+        f"L{f(x1)},{f(y1 - r)}A{f(r)},{f(r)} 0 0,1 {f(x1 - r)},{f(y1)}"
+        f"L{f(x0 + r)},{f(y1)}A{f(r)},{f(r)} 0 0,1 {f(x0)},{f(y1 - r)}"
+        f"L{f(x0)},{f(y0 + r)}A{f(r)},{f(r)} 0 0,1 {f(x0 + r)},{f(y0)}Z"
+    )
 
-# Each face takes `date`: with it, the 3 o'clock marker is cut back so the date window
-# (DateWindow.kt: centre 46 to 56 units out, right edge within 77) has room.
 
-def face_minimal(date=False):
-    dial = ""
-    for h in range(12):
-        x, y = polar(82, h * 30)
-        big = h % 3 == 0 and not (date and h == 3)
-        dial += fill(circle_d(x, y, 5.0 if big else 2.8))
+def paddle(length: float, width: float, tail: float) -> str:
+    return fill(rounded_rect(C - width / 2, C - length, C + width / 2, C + tail, 2.2))
+
+
+def wave(length: float, straight: float, amplitude: float, waves: float) -> str:
+    """A line up from the centre, straight for a little, then wavy to the tip."""
+    pts = [(C, C), (C, C - straight)]
+    run = length - straight
+    steps = 72
+    for i in range(1, steps + 1):
+        t = i / steps
+        y = C - straight - t * run
+        # Grows in from nothing, so the wave leaves the straight part smoothly.
+        a = amplitude * min(1.0, t * 4)
+        pts.append((C + a * math.sin(2 * math.pi * waves * t), y))
+    return "M" + "L".join(f"{f(x)},{f(y)}" for x, y in pts)
+
+
+def triangle_out(r_base: float, r_tip: float, width: float) -> str:
+    """A triangle at 12 pointing outwards, from a base at r_base to a tip at r_tip."""
+    return polygon([(C - width / 2, C - r_base), (C, C - r_tip), (C + width / 2, C - r_base)])
+
+
+def hands_rounded():
     hour = bar_hand(46, 7)
     minute = bar_hand(70, 4.5) + fill(circle_d(C, C, 6))
     second = stroke(f"M{f(C)},{f(C + 16)}L{f(C)},{f(C - 80)}", 1.6) + fill(circle_d(C, C, 3.2))
-    return dial, hour, minute, second
+    return hour, minute, second
 
 
-def face_classic(date=False):
-    dial = ""
-    for m in range(60):
-        if date and m == 15:
-            dial += stroke(radial_line(84, 89, m * 6), 3.6, "butt")
-        elif m % 5 == 0:
-            dial += stroke(radial_line(73, 89, m * 6), 3.6, "butt")
-        else:
-            dial += stroke(radial_line(84, 89, m * 6), 1.2, "butt")
+def hands_tapered():
     hour = fill(tapered_hand(50, 9, tail=10, tip=2.5))
     minute = fill(tapered_hand(78, 7, tail=12, tip=1.8)) + fill(circle_d(C, C, 5.5))
-    second = (
-        stroke(f"M{f(C)},{f(C + 22)}L{f(C)},{f(C - 84)}", 1.4, "butt")
-        + fill(circle_d(C, C, 3))
-    )
-    return dial, hour, minute, second
+    second = thin_second(84, 1.4, 22, 3)
+    return hour, minute, second
 
 
-def face_bold(date=False):
-    dial = ""
-    for h in range(12):
-        if date and h == 3:
-            dial += stroke(radial_line(79, 86, h * 30), 11, "butt")
-        elif h % 3 == 0:
-            dial += stroke(radial_line(62, 86, h * 30), 11, "butt")
-        else:
-            dial += stroke(radial_line(72, 86, h * 30), 5.5, "butt")
+def hands_block():
     hour = bar_hand(44, 12)
     minute = bar_hand(68, 9) + fill(circle_d(C, C, 8))
-    second = (
-        stroke(f"M{f(C)},{f(C + 14)}L{f(C)},{f(C - 76)}", 2.4)
-        + fill(circle_d(C, C, 4.5))
-    )
-    return dial, hour, minute, second
+    second = stroke(f"M{f(C)},{f(C + 14)}L{f(C)},{f(C - 76)}", 2.4) + fill(circle_d(C, C, 4.5))
+    return hour, minute, second
 
 
-def face_numerals(date=False):
-    dial = ""
-    dial += numeral_group("12", C, 26, 22, 3.2)
-    if date:
-        # The window takes the 3's place, as on a watch; a small dot keeps the hour.
-        x, y = polar(84, 90)
-        dial += fill(circle_d(x, y, 2.6))
-    else:
-        dial += numeral_group("3", 172, C, 22, 3.2)
-    dial += numeral_group("6", C, 174, 22, 3.2)
-    dial += numeral_group("9", 28, C, 22, 3.2)
-    for h in range(12):
-        if h % 3:
-            x, y = polar(80, h * 30)
-            dial += fill(circle_d(x, y, 2.6))
+def hands_slender():
     hour = fill(tapered_hand(46, 8, tail=8, tip=3))
     minute = fill(tapered_hand(68, 6, tail=10, tip=2)) + fill(circle_d(C, C, 5))
-    # A ring near the tip: the second hand reads at a glance among the numerals.
+    # A ring near the tip: the second hand reads at a glance among numerals.
     second = (
         stroke(f"M{f(C)},{f(C + 18)}L{f(C)},{f(C - 54)}", 1.4, "butt")
         + stroke(f"M{f(C)},{f(C - 66)}L{f(C)},{f(C - 80)}", 1.4, "butt")
         + stroke(circle_d(C, C - 60, 6), 1.6)
         + fill(circle_d(C, C, 3))
     )
-    return dial, hour, minute, second
+    return hour, minute, second
 
 
-def face_chronograph(date=False):
-    """Sports-chronograph dial: quarter-second track and baton indices. With the date,
-    3 o'clock is left nearly empty for the live date window (widget/ClockRemoteViews.kt)."""
-    dial = stroke(circle_d(C, C, 92), 0.6)
-    # Quarter-second track: 240 divisions, longer every second, none on the hours.
-    for i in range(240):
-        if i % 20 == 0:
-            continue
-        if i % 4 == 0:
-            dial += stroke(radial_line(85, 91, i * 1.5), 0.9, "butt")
-        else:
-            dial += stroke(radial_line(88.5, 91, i * 1.5), 0.4, "butt")
-    for h in range(12):
-        if h == 0:
-            for dx in (-3.2, 3.2):
-                dial += stroke(f"M{f(C + dx)},{f(C - 64)}L{f(C + dx)},{f(C - 84)}", 3.4, "butt")
-        elif h == 3 and date:
-            # The date window sits here; a short index keeps the hour readable.
-            dial += stroke(radial_line(80, 84, 90), 3.4, "butt")
-        else:
-            dial += stroke(radial_line(66, 84, h * 30), 3.4, "butt")
+def hands_baton():
     hour = bar_hand(48, 5.6, tail=8)
     minute = bar_hand(80, 3.8, tail=10) + fill(circle_d(C, C, 4.6))
     # Long, fine seconds hand reaching the track, with a counterweight.
     second = (
-        stroke(f"M{f(C)},{f(C + 24)}L{f(C)},{f(C - 90)}", 0.9, "butt")
+        stroke(f"M{f(C)},{f(C + 24)}L{f(C)},{f(C - 89)}", 0.9, "butt")
         + fill(circle_d(C, C + 20, 3.4))
         + fill(circle_d(C, C, 2.6))
     )
-    return dial, hour, minute, second
+    return hour, minute, second
 
 
-FACES = {
-    "minimal": face_minimal,
-    "classic": face_classic,
-    "bold": face_bold,
-    "numerals": face_numerals,
-    "chronograph": face_chronograph,
-}
+def hands_sword():
+    hour = fill(polygon(sword_points(50, 6, 10, 9)))
+    minute = fill(polygon(sword_points(76, 5, 8, 11))) + fill(circle_d(C, C, 5))
+    second = thin_second(84, 1.2, 20, 2.8)
+    return hour, minute, second
+
+
+def hands_skeleton():
+    """Swords drawn as outlines with solid points: the dial shows through."""
+    def skeleton(length, base, belly, tail):
+        pts = sword_points(length, base, belly, tail)
+        shoulder = C - 0.74 * length
+        point = polygon([(C - belly / 2, shoulder), (C, C - length), (C + belly / 2, shoulder)])
+        return stroke(polygon(pts), 1.8) + fill(point)
+    hour = skeleton(50, 7, 12, 9)
+    minute = skeleton(76, 6, 10, 11) + fill(circle_d(C, C, 5.5))
+    second = thin_second(84, 1.2, 20, 2.8)
+    return hour, minute, second
+
+
+def hands_paddle():
+    """Flat-ended slabs, as on a plastic wall clock."""
+    hour = paddle(44, 13, 6)
+    minute = paddle(70, 8, 8) + fill(circle_d(C, C, 7.5))
+    second = thin_second(80, 1.6, 16, 3.6)
+    return hour, minute, second
+
+
+def hands_squiggle():
+    """A paddle for the hour and a wavy line for the minutes."""
+    hour = paddle(44, 13, 6)
+    minute = stroke(wave(72, 12, 3.4, 3.5), 4.2) + fill(circle_d(C, C, 6.5))
+    second = thin_second(80, 1.6, 16, 3.4)
+    return hour, minute, second
+
+
+def hands_pointers():
+    """No hands, only their points: a triangle for each, riding round the dial."""
+    hour = fill(triangle_out(42, 62, 15))
+    minute = fill(triangle_out(66, 86, 11))
+    second = fill(triangle_out(82, 90, 6))
+    return hour, minute, second
+
+
+def hands_orbit():
+    """No hands: a dot for the hour on an inner orbit, a smaller one for the minutes outside it."""
+    hour = fill(circle_d(C, C - 50, 7.5))
+    minute = fill(circle_d(C, C - 76, 5.5))
+    second = fill(circle_d(C, C - 88, 2.6))
+    return hour, minute, second
+
+
+# (Kotlin enum entry, id, builder). The order is the order in HandStyle.
+HANDS = [
+    ("ROUNDED", "rounded", hands_rounded),
+    ("TAPERED", "tapered", hands_tapered),
+    ("BLOCK", "block", hands_block),
+    ("SLENDER", "slender", hands_slender),
+    ("BATON", "baton", hands_baton),
+    ("SWORD", "sword", hands_sword),
+    ("SKELETON", "skeleton", hands_skeleton),
+    ("PADDLE", "paddle", hands_paddle),
+    ("SQUIGGLE", "squiggle", hands_squiggle),
+    ("POINTERS", "pointers", hands_pointers),
+    ("ORBIT", "orbit", hands_orbit),
+]
+
+
+# ── Rims ────────────────────────────────────────────────────────────────────
+# Outside radius 90, where no markings go. Coloured like the markings.
+
+def rim_line():
+    return stroke(ring_d(95.5), 2.4)
+
+
+def rim_band():
+    return fill(ring_d(EDGE, 360) + ring_d(90.5, 360), even_odd=True)
+
+
+# (Kotlin enum entry, id, builder); DialRim.NONE has no drawable.
+RIMS = [
+    ("LINE", "line", rim_line),
+    ("BAND", "band", rim_band),
+]
 
 
 # ── Backgrounds ─────────────────────────────────────────────────────────────
 
+def squircle_background():
+    with following_squircle():
+        return fill(ring_d(EDGE, 360))
+
+
 BACKGROUNDS = {
-    "clock_bg_circle": fill(circle_d(C, C, 99.5)),
-    "clock_bg_rounded": fill(
-        "M44,1L156,1A43,43 0 0,1 199,44L199,156A43,43 0 0,1 156,199"
-        "L44,199A43,43 0 0,1 1,156L1,44A43,43 0 0,1 44,1Z"
-    ),
+    "clock_bg_circle": lambda: fill(circle_d(C, C, EDGE)),
+    "clock_bg_rounded": squircle_background,
 }
+
+
+# ── Kotlin table ────────────────────────────────────────────────────────────
+
+def write_table() -> None:
+    def marks_row(entry, mid):
+        names = [f"R.drawable.clock_marks_{mid}{sq}{date}" for sq in ("", "_sq") for date in ("", "_date")]
+        return f"        DialMarks.{entry} -> intArrayOf({', '.join(names)})\n"
+
+    def hands_row(entry, hid):
+        names = [f"R.drawable.clock_{part}_{hid}" for part in ("hour", "minute", "second")]
+        return f"        HandStyle.{entry} -> intArrayOf({', '.join(names)})\n"
+
+    def rim_row(entry, rid):
+        return f"        DialRim.{entry} -> intArrayOf(R.drawable.clock_rim_{rid}, R.drawable.clock_rim_{rid}_sq)\n"
+
+    text = (
+        "// Generated by tools/generate_clock_faces.py. Edit the script, not this file.\n"
+        "package com.mapgie.secondtimezone.widget\n\n"
+        "import androidx.annotation.DrawableRes\n"
+        "import com.mapgie.secondtimezone.R\n"
+        "import com.mapgie.secondtimezone.data.model.DialMarks\n"
+        "import com.mapgie.secondtimezone.data.model.DialRim\n"
+        "import com.mapgie.secondtimezone.data.model.HandStyle\n\n"
+        "/** The dial for [marks]: following a squircle's edge or on a circle, with 3 o'clock cleared for the date or not. */\n"
+        "@DrawableRes\n"
+        "internal fun marksDrawable(marks: DialMarks, squircle: Boolean, date: Boolean): Int {\n"
+        "    val versions = when (marks) {\n"
+        + "".join(marks_row(e, i) for e, i, _ in MARKS)
+        + "    }\n"
+        "    return versions[(if (squircle) 2 else 0) + (if (date) 1 else 0)]\n"
+        "}\n\n"
+        "/** The hour, minute and second hands of [hands], in that order. */\n"
+        "internal fun handDrawables(hands: HandStyle): IntArray = when (hands) {\n"
+        + "".join(hands_row(e, i) for e, i, _ in HANDS)
+        + "}\n\n"
+        "/** The ring round the edge for [rim], or null for none. */\n"
+        "@DrawableRes\n"
+        "internal fun rimDrawable(rim: DialRim, squircle: Boolean): Int? {\n"
+        "    val versions = when (rim) {\n"
+        "        DialRim.NONE -> return null\n"
+        + "".join(rim_row(e, i) for e, i, _ in RIMS)
+        + "    }\n"
+        "    return versions[if (squircle) 1 else 0]\n"
+        "}\n"
+    )
+    TABLE.write_text(text)
 
 
 # ── Launcher icon ───────────────────────────────────────────────────────────
@@ -452,25 +809,40 @@ INDICATORS = {
 }
 
 
+
+
+def write(name: str, text: str, written: list) -> None:
+    (OUT / name).write_text(text)
+    written.append(name)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    # Clear out earlier output, so a renamed or dropped part leaves nothing behind.
+    for old in [*OUT.glob("clock_marks_*.xml"), *OUT.glob("clock_rim_*.xml"), *OUT.glob("clock_dial_*.xml"),
+                *OUT.glob("clock_hour_*.xml"), *OUT.glob("clock_minute_*.xml"), *OUT.glob("clock_second_*.xml")]:
+        old.unlink()
     written = []
-    for face, build in FACES.items():
-        dial, hour, minute, second = build()
-        dated = build(date=True)[0]
-        for part, body in (("dial", dial), ("dial", dated), ("hour", hour), ("minute", minute), ("second", second)):
-            suffix = "_date" if body is dated and part == "dial" else ""
-            name = f"clock_{part}_{face}{suffix}.xml"
-            (OUT / name).write_text(vector(body))
-            written.append(name)
+    for _, mid, build in MARKS:
+        for date in (False, True):
+            suffix = "_date" if date else ""
+            write(f"clock_marks_{mid}{suffix}.xml", vector(build(date=date)), written)
+            with following_squircle():
+                write(f"clock_marks_{mid}_sq{suffix}.xml", vector(build(date=date)), written)
+    for _, hid, build in HANDS:
+        for part, body in zip(("hour", "minute", "second"), build()):
+            write(f"clock_{part}_{hid}.xml", vector(body), written)
+    for _, rid, build in RIMS:
+        write(f"clock_rim_{rid}.xml", vector(build()), written)
+        with following_squircle():
+            write(f"clock_rim_{rid}_sq.xml", vector(build()), written)
     for name, build in INDICATORS.items():
-        (OUT / f"{name}.xml").write_text(small_vector(build()))
-        written.append(f"{name}.xml")
-    for name, body in BACKGROUNDS.items():
-        (OUT / f"{name}.xml").write_text(vector(body))
-        written.append(f"{name}.xml")
+        write(f"{name}.xml", small_vector(build()), written)
+    for name, build in BACKGROUNDS.items():
+        write(f"{name}.xml", vector(build()), written)
     written += write_icon()
-    print(f"Wrote {len(written)} drawables to {OUT}")
+    write_table()
+    print(f"Wrote {len(written)} drawables to {OUT} and the table to {TABLE.name}")
 
 
 if __name__ == "__main__":

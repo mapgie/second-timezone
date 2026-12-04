@@ -19,7 +19,7 @@ enum class WidgetShape(
     val defaultFace: ClockFace,
 ) {
     /** Hands and Stacked: three cells square, room for the dial and the label under it. */
-    STANDARD(3, 3, ClockFace.CLASSIC),
+    STANDARD(3, 3, ClockFace.ANALOGUE),
 
     /** Digital, LCD and LED: the full width of a four-column grid, for a row of digits. */
     WIDE(4, 2, ClockFace.DIGITAL);

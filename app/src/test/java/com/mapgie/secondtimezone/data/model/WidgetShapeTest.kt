@@ -16,7 +16,7 @@ class WidgetShapeTest {
 
     @Test
     fun `hands and Stacked are placed three cells square`() {
-        listOf(ClockFace.MINIMAL, ClockFace.CLASSIC, ClockFace.BOLD, ClockFace.NUMERALS, ClockFace.CHRONOGRAPH, ClockFace.STACKED)
+        listOf(ClockFace.ANALOGUE, ClockFace.STACKED)
             .forEach { assertEquals(it.id, WidgetShape.STANDARD, it.shape) }
         assertEquals(3, WidgetShape.STANDARD.cellsWide)
         assertEquals(3, WidgetShape.STANDARD.cellsHigh)
@@ -73,7 +73,7 @@ class WidgetShapeTest {
 
     @Test
     fun `hands and Stacked are never asked to widen`() {
-        assertFalse(wantsWider(ClockFace.CLASSIC, 130f, 220f))
+        assertFalse(wantsWider(ClockFace.ANALOGUE, 130f, 220f))
         assertFalse(wantsWider(ClockFace.STACKED, 130f, 220f))
     }
 

@@ -196,13 +196,18 @@ private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Bo
 // Children of the preview frame, bottom to top, as in widget_clock.xml. The date window,
 // the time window and the AnalogClock follow it as views of their own, in that order.
 private const val BG = 0
-private const val FACE_LABEL = 1
-private const val SUB_BG = 2
-private const val SUB_ICON = 3
-private const val SUB_TEXT = 4
+private const val RIM = 1
+private const val FACE_LABEL = 2
+private const val SUB_BG = 3
+private const val SUB_ICON = 4
+private const val SUB_TEXT = 5
 
 private fun previewFrame(context: Context) = FrameLayout(context).apply {
     val centred = { FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER) }
+    addView(
+        ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE },
+        FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
+    )
     addView(
         ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE },
         FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT),
@@ -232,11 +237,12 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
     val ctx = frame.context
     val px = ctx.resources.displayMetrics.density
     val bg = frame.getChildAt(BG) as ImageView
+    val rim = frame.getChildAt(RIM) as ImageView
     val faceLabel = frame.getChildAt(FACE_LABEL) as TextView
     val subBg = frame.getChildAt(SUB_BG) as ImageView
     val subIcon = frame.getChildAt(SUB_ICON) as ImageView
     val subText = frame.getChildAt(SUB_TEXT) as TextView
-    val face = config.face.drawables
+    val face = config.drawables
 
     // The digital face draws its own panel (DigitalPreview), fitted around the time.
     val shape = if (config.face.isDigital) null else config.shape.background
@@ -248,6 +254,15 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
         bg.imageAlpha = android.graphics.Color.alpha(config.faceColor)
     } else {
         bg.visibility = View.GONE
+    }
+
+    val rimShape = face?.rim
+    if (rimShape != null) {
+        rim.visibility = View.VISIBLE
+        rim.setImageResource(rimShape)
+        rim.imageTintList = ColorStateList.valueOf(config.markColor)
+    } else {
+        rim.visibility = View.GONE
     }
 
     fun View.size(dp: Float) {
@@ -305,13 +320,13 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
 
 private fun updateClock(clock: AnalogClock, config: ClockConfig) {
     val ctx = clock.context
-    val face = config.face.drawables
+    val face = config.drawables
     if (face == null) {
         clock.visibility = View.GONE
         return
     }
     clock.visibility = View.VISIBLE
-    clock.setDial(Icon.createWithResource(ctx, if (config.hasDateWindow) face.datedDial else face.dial))
+    clock.setDial(Icon.createWithResource(ctx, face.dial))
     clock.setHourHand(Icon.createWithResource(ctx, face.hour))
     clock.setMinuteHand(Icon.createWithResource(ctx, face.minute))
     clock.setSecondHand(if (config.secondsShown) Icon.createWithResource(ctx, face.second) else null)
