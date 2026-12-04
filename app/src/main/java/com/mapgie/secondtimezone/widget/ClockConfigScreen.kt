@@ -163,7 +163,16 @@ fun ClockConfigScreen(
     var askedOnOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
+    val opened by viewModel.opened.collectAsState()
+    // Leaving with changes asks first: back and the close button would otherwise drop them.
+    var askingToLeave by rememberSaveable { mutableStateOf(false) }
+    val changed = config != null && opened != null && config != opened
+    fun leave() {
+        if (changed) askingToLeave = true else onCancel()
+    }
+
     BackHandler(enabled = pickingZone) { pickingZone = false }
+    BackHandler(enabled = !pickingZone && changed) { askingToLeave = true }
 
     val current = config
     if (current == null) {
@@ -180,6 +189,21 @@ fun ClockConfigScreen(
             askedOnOpen = true
             askingRedraw = true
         }
+    }
+
+    if (askingToLeave) {
+        LeaveDialog(
+            placing = placing,
+            onSave = {
+                askingToLeave = false
+                onSave()
+            },
+            onDiscard = {
+                askingToLeave = false
+                onCancel()
+            },
+            onKeepEditing = { askingToLeave = false },
+        )
     }
 
     if (askingRedraw) {
@@ -210,7 +234,7 @@ fun ClockConfigScreen(
             TopAppBar(
                 title = { Text(if (isNew) "New clock" else "Edit clock") },
                 navigationIcon = {
-                    IconButton(onClick = onCancel) {
+                    IconButton(onClick = { leave() }) {
                         Icon(Icons.Filled.Close, contentDescription = "Cancel")
                     }
                 },
@@ -986,6 +1010,31 @@ private fun OpacitySlider(percent: Int, onChange: (Int) -> Unit) {
  * Asked as soon as LCD or LED is picked without leave to redraw: what it costs, and the way
  * to Android's Alarms & reminders page.
  */
+/**
+ * Leaving with unsaved changes: save them (or place the clock), drop them, or stay.
+ * Back and a tap outside keep editing, so nothing is lost by a stray gesture.
+ */
+@Composable
+private fun LeaveDialog(placing: Boolean, onSave: () -> Unit, onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeepEditing,
+        title = { Text(if (placing) "Place this clock?" else "Save your changes?") },
+        text = {
+            Text(
+                if (placing) "Leaving now drops the clock you have set up."
+                else "You've changed this clock. Leaving now without saving drops the changes.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onSave) { Text(if (placing) "Place" else "Save") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onKeepEditing) { Text("Keep editing") }
+                TextButton(onClick = onDiscard) { Text("Discard") }
+            }
+        },
+    )
+}
+
 @Composable
 private fun RedrawDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(

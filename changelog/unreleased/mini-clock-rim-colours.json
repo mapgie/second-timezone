@@ -7,5 +7,8 @@
   "changed": [
     "\"Time in digits\" is now \"Add mini digital clock\".",
     "Rows of choices that scroll sideways show part of the next choice and fade at the edge, so it is clear there are more."
+  ],
+  "fixed": [
+    "Leaving a clock's settings with unsaved changes, by back or the close button, asks whether to save, discard or keep editing, instead of dropping them."
   ]
 }
