@@ -58,7 +58,7 @@ class ClockWidgetStore(private val context: Context) {
      */
     suspend fun putAwayWidgets(appWidgetIds: IntArray, nowMillis: Long = System.currentTimeMillis()) {
         context.clockWidgetDataStore.edit { prefs ->
-            val removed = appWidgetIds.mapNotNull { ClockConfig.decode(prefs[key(it)]) }
+            val removed = appWidgetIds.asList().mapNotNull { ClockConfig.decode(prefs[key(it)]) }
             appWidgetIds.forEach { prefs.remove(key(it)) }
             val before = prefs.asMap().mapNotNull { (k, v) ->
                 if (!k.name.startsWith(SAVED_PREFIX)) null else SavedClock.decode(k.name, v as? String)

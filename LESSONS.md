@@ -147,6 +147,9 @@ When a branch is protected against force push and upstream has moved on, `git re
 **A parameter present in a function signature but never forwarded at the call site**
 A function may accept a flag (`wcag: Boolean = false`) and correctly wire it through internally, yet if the call site omits it the flag silently takes its default for every caller. Function signature looks correct, internal logic looks correct — only the gap between them is wrong. This is especially common in theming chains, feature flags, and composable parameter cascades where defaults mask the omission. When adding a parameter to a shared function, grep all call sites and verify each one explicitly passes the new argument.
 
+**Primitive arrays don't have every collection function**
+`IntArray` (an `appWidgetIds` from the launcher) has `map`, `filter` and `forEach`, but not `mapNotNull`: `ids.mapNotNull { ... }` fails to compile, and Kotlin reports it as `Unresolved reference 'it'`, which points away from the cause. Call `asList()` first. The scratch Gradle project here compiles `data/model` only, so a slip like this in `widget/` shows up first in CI.
+
 ---
 
 ### Auth
