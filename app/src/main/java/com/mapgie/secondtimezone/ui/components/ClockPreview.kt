@@ -99,6 +99,10 @@ import java.time.Instant
  *
  * A clock that fades to its night colours shows the colours of the moment there, or those
  * at [daylight] (1 day, 0 night) when given, so the settings can show the end being edited.
+ *
+ * The LCD and LED faces need the app to redraw them on the home screen. Where the preview
+ * stands for a placed clock, pass [redrawAllowed] so that without leave it shows what the
+ * home screen will: the time in the phone's font ([ClockConfig.withoutRedraw]).
  */
 @Composable
 fun ClockPreview(
@@ -106,6 +110,7 @@ fun ClockPreview(
     modifier: Modifier = Modifier,
     showLabelRow: Boolean = true,
     daylight: Float? = null,
+    redrawAllowed: Boolean = true,
 ) {
     // The fade moves in steps of ten minutes: a look each minute is plenty.
     val minute by produceState(Instant.now(), config.fadeToNight) {
@@ -115,7 +120,7 @@ fun ClockPreview(
         }
     }
     val shown = if (daylight != null) config.fadedTo(daylight) else config.shownAt(minute)
-    ShownClock(shown, modifier, showLabelRow)
+    ShownClock(if (redrawAllowed) shown else shown.withoutRedraw(), modifier, showLabelRow)
 }
 
 @Composable

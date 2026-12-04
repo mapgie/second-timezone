@@ -82,6 +82,36 @@ val DigitalStyle.layout: Int
         DigitalStyle.LED -> R.layout.widget_digital_led
     }
 
+/**
+ * The pictures of a segment style's digits, for the widget (tools/generate_segment_fonts.py):
+ * [digits] from 0 to 9, and the colon. The same outlines as the style's font.
+ */
+class SegmentDrawables(@DrawableRes val digits: List<Int>, @DrawableRes val colon: Int)
+
+/** Null for a style the widget writes with a TextClock. */
+val DigitalStyle.segmentDrawables: SegmentDrawables?
+    get() = when (this) {
+        DigitalStyle.LCD -> SegmentDrawables(
+            listOf(
+                R.drawable.segment_lcd_0, R.drawable.segment_lcd_1, R.drawable.segment_lcd_2,
+                R.drawable.segment_lcd_3, R.drawable.segment_lcd_4, R.drawable.segment_lcd_5,
+                R.drawable.segment_lcd_6, R.drawable.segment_lcd_7, R.drawable.segment_lcd_8,
+                R.drawable.segment_lcd_9,
+            ),
+            R.drawable.segment_lcd_colon,
+        )
+        DigitalStyle.LED -> SegmentDrawables(
+            listOf(
+                R.drawable.segment_led_0, R.drawable.segment_led_1, R.drawable.segment_led_2,
+                R.drawable.segment_led_3, R.drawable.segment_led_4, R.drawable.segment_led_5,
+                R.drawable.segment_led_6, R.drawable.segment_led_7, R.drawable.segment_led_8,
+                R.drawable.segment_led_9,
+            ),
+            R.drawable.segment_led_colon,
+        )
+        else -> null
+    }
+
 /** The style's digits as a Typeface, for the in-app previews: a font resource or a system family. */
 fun DigitalStyle.typeface(context: Context): Typeface = when (this) {
     DigitalStyle.LCD -> context.resources.getFont(R.font.segment_lcd)

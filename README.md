@@ -11,10 +11,11 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 - **Digital in six fonts** (Clean, Thin, Bold, Condensed, Serif, Mono), and every digital face **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits. On a wide, short widget the weekday and AM/PM sit to the left of the time and the date to the right, like a wall clock.
 - **Colours:** nine presets, or pick your own for the background, markings, hands and second hand, by day and, if the clock fades, at night. The app tells you when the hands would be hard to read.
 - **Label under the clock or written on the face** in one of seven fonts, or no label.
-- **Optional seconds**, per widget: a second hand, or seconds on the digital face.
+- **Optional seconds**, per widget: a second hand, or seconds on the digital face (not on Stacked, LCD or LED).
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
 - **A clock board in the app.** Open the app to see your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is.
-- **No battery cost.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app needs no permissions. Its only alarm redraws a clock when something on it changes with the hour (Sunday turning red, day turning to night, a step of the dusk fade, a daylight-saving change), without waking the phone.
+- **No battery cost, LCD and LED aside.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app's own alarm redraws a clock only when something on it changes with the hour (Sunday turning red, day turning to night, a step of the dusk fade, a daylight-saving change), without waking the phone.
+- **LCD and LED are redrawn by the app.** A widget can't use an app's fonts, so on the home screen their digits are pictures the app swaps at the start of each minute while the screen is on. That takes Android's "Alarms & reminders" permission, asked for when you pick one of them; without it they show the time in the phone's font. It is the app's only permission, and those two faces are the only ones that use it.
 
 Requires Android 12 (API 31) or later.
 
@@ -32,7 +33,8 @@ Requires Android 12 (API 31) or later.
 | Fade to night colours, colour blending | `data/model/NightFade.kt` |
 | Digital sizing and patterns | `data/model/DigitalClock.kt` |
 | Digital layouts, one per style | `tools/generate_widget_layouts.py` → `res/layout/widget_digital_*.xml` |
-| Seven-segment fonts (LCD, LED) | `tools/generate_segment_fonts.py` → `res/font/segment_*.ttf` |
+| Seven-segment digits (LCD, LED): fonts for the previews, pictures for the widget | `tools/generate_segment_fonts.py` → `res/font/segment_*.ttf`, `res/drawable/segment_*.xml` |
+| Redrawing LCD and LED each minute | `widget/MinuteRedraw.kt`, `widget/RedrawPermission.kt` |
 | Timezone list, search, offset wording | `data/model/TimeZones.kt` |
 | Clock board on the app's home screen | `ui/screens/home/`, `data/model/PlacedClocks.kt` |
 | Live preview (same AnalogClock as the widget) | `ui/components/ClockPreview.kt` |

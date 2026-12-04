@@ -64,9 +64,32 @@ data class ClockConfig(
     /** The digits a digital face draws: its own (Stacked, LCD, LED) or Digital's font. */
     val digits: DigitalStyle get() = face.digits ?: digitalStyle
 
-    /** Seconds are shown: the Stacked face has no room for them. */
-    val secondsShown: Boolean
-        get() = showSeconds && !(face.isDigital && digits.stacked)
+    /**
+     * The face can show seconds: the Stacked face has no room for them, and the LCD and LED
+     * faces are redrawn once a minute ([redrawnEveryMinute]), too seldom for seconds.
+     */
+    val canShowSeconds: Boolean
+        get() = !(face.isDigital && (digits.stacked || digits.segment))
+
+    /** Seconds are shown: turned on, on a face that can show them. */
+    val secondsShown: Boolean get() = showSeconds && canShowSeconds
+
+    /**
+     * The app redraws this clock's time once a minute (LCD and LED). A widget can't use an
+     * app's fonts, so the launcher can't tick seven-segment digits: they are pictures,
+     * swapped by an exact alarm, which needs the user's leave (Alarms & reminders).
+     */
+    val redrawnEveryMinute: Boolean get() = face.isDigital && digits.segment
+
+    /**
+     * The clock as the launcher can show it on its own, when the app may not redraw it:
+     * LCD and LED become the Digital face in the phone's own font, colours kept and still
+     * without seconds, so the time is never stale. Any other clock is unchanged.
+     */
+    fun withoutRedraw(): ClockConfig =
+        if (redrawnEveryMinute) {
+            copy(face = ClockFace.DIGITAL, digitalStyle = DigitalStyle.CLEAN, showSeconds = false)
+        } else this
 
     fun withPalette(palette: ClockPalette): ClockConfig = copy(
         faceColor   = palette.face,
@@ -320,8 +343,9 @@ enum class DigitalStyle(
     /** Hours above minutes, no colon and no seconds. */
     val stacked: Boolean = false,
     /**
-     * Seven-segment digits drawn by tools/generate_segment_fonts.py ([family] names the
-     * font resource). Their widths are exact, not estimates.
+     * Seven-segment digits drawn by tools/generate_segment_fonts.py: a font for the in-app
+     * previews ([family] names it) and one picture per digit for the widget. Their widths
+     * are exact, not estimates.
      */
     val segment: Boolean = false,
     /**

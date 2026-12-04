@@ -9,6 +9,10 @@ style inflates fresh). Everything else is identical, so it comes from one templa
 The style ids and fonts must match DigitalStyle in data/model/ClockConfig.kt, and the
 label fonts LabelFont there and LabelFont.faceLabelView in widget/ClockFaceResources.kt.
 
+The LCD and LED styles have no TextClock for the time: a widget can't use the app's
+fonts, so their digits are pictures (tools/generate_segment_fonts.py) that the app
+swaps once a minute (widget/MinuteRedraw.kt).
+
 Run from the repo root:  python3 tools/generate_widget_layouts.py
 """
 
@@ -25,9 +29,12 @@ STYLES = {
     "serif": ("serif", False),
     "mono": ("monospace", False),
     "stacked": ("sans-serif-black", True),
-    # Seven-segment fonts from tools/generate_segment_fonts.py.
-    "lcd": ("@font/segment_lcd", False),
-    "led": ("@font/segment_led", False),
+}
+
+# id: prefix of the digit pictures from tools/generate_segment_fonts.py
+SEGMENT_STYLES = {
+    "lcd": "segment_lcd",
+    "led": "segment_led",
 }
 
 LABEL_FONTS = {
@@ -62,51 +69,81 @@ def face_labels() -> str:
 
 def time_view(family: str, stacked: bool) -> str:
     if stacked:
-        extra = '''                        android:gravity="center"
-                        android:lineSpacingMultiplier="0.82"
-                        android:maxLines="2"
-                        android:format12Hour="hh&#10;mm"
-                        android:format24Hour="HH&#10;mm"
+        extra = '''                    android:gravity="center"
+                    android:lineSpacingMultiplier="0.82"
+                    android:maxLines="2"
+                    android:format12Hour="hh&#10;mm"
+                    android:format24Hour="HH&#10;mm"
 '''
     else:
-        extra = '''                        android:maxLines="1"
-                        android:format12Hour="h:mm"
-                        android:format24Hour="HH:mm"
+        extra = '''                    android:maxLines="1"
+                    android:format12Hour="h:mm"
+                    android:format24Hour="HH:mm"
 '''
-    return f'''                <!--
-                    The time over its unlit segments (digital_ghost, "88:88"), shown only by
-                    the segment styles. The time is end-aligned so a 12-hour "9:41" leaves
-                    the first digit dark. Tabular figures keep the width steady.
-                -->
-                <FrameLayout
+    return f'''                <!-- Tabular figures keep the width steady as the time changes. -->
+                <TextClock
+                    android:id="@+id/digital_time"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
+                    android:layout_height="wrap_content"
+                    android:fontFamily="{family}"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+{extra}                    android:textColor="@color/clock_preview_hands"
+                    android:textSize="40sp" />
+'''
 
-                    <TextView
-                        android:id="@+id/digital_ghost"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="{family}"
-                        android:fontFeatureSettings="tnum"
+
+def segment_place(n: int, prefix: str) -> str:
+    """One place of the time: its unlit segments with the lit digit over them."""
+    return f'''                    <FrameLayout
+                        android:id="@+id/segment_place_{n}"
+                        android:layout_width="26dp"
+                        android:layout_height="41dp">
+
+                        <ImageView
+                            android:id="@+id/segment_ghost_{n}"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/{prefix}_8" />
+
+                        <ImageView
+                            android:id="@+id/segment_digit_{n}"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/{prefix}_8" />
+                    </FrameLayout>
+'''
+
+
+def segment_time_view(prefix: str) -> str:
+    return f'''                <!--
+                    The time as pictures, swapped by the app once a minute: a widget can't
+                    use the app's fonts. Four places and a colon, sized per widget size;
+                    a 12-hour clock's first place is only a 1, dark before 10 o'clock.
+                    The time is read out from this row's content description.
+                -->
+                <LinearLayout
+                    android:id="@+id/segment_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+{segment_place(1, prefix)}
+{segment_place(2, prefix)}
+                    <ImageView
+                        android:id="@+id/segment_colon"
+                        android:layout_width="10dp"
+                        android:layout_height="41dp"
                         android:importantForAccessibility="no"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="88:88"
-                        android:textColor="@color/clock_preview_hands"
-                        android:textSize="40sp"
-                        android:visibility="gone" />
+                        android:scaleType="fitXY"
+                        android:src="@drawable/{prefix}_colon" />
 
-                    <TextClock
-                        android:id="@+id/digital_time"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end"
-                        android:fontFamily="{family}"
-                        android:fontFeatureSettings="tnum"
-                        android:includeFontPadding="false"
-{extra}                        android:textColor="@color/clock_preview_hands"
-                        android:textSize="40sp" />
-                </FrameLayout>
+{segment_place(3, prefix)}
+{segment_place(4, prefix)}                </LinearLayout>
 '''
 
 
@@ -173,7 +210,7 @@ def side_right() -> str:
 '''
 
 
-def layout(style: str, family: str, stacked: bool) -> str:
+def layout(style: str, time: str) -> str:
     return f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated by tools/generate_widget_layouts.py. Edit the script, not this file. -->
 <!--
@@ -226,7 +263,7 @@ def layout(style: str, family: str, stacked: bool) -> str:
                 android:orientation="horizontal">
 
 {side_left()}
-{time_view(family, stacked)}
+{time}
                 <TextClock
                     android:id="@+id/digital_ampm"
                     android:layout_width="wrap_content"
@@ -354,8 +391,10 @@ def layout(style: str, family: str, stacked: bool) -> str:
 
 def main():
     for style, (family, stacked) in STYLES.items():
-        (OUT / f"widget_digital_{style}.xml").write_text(layout(style, family, stacked))
-    print(f"Wrote {len(STYLES)} layouts to {OUT}")
+        (OUT / f"widget_digital_{style}.xml").write_text(layout(style, time_view(family, stacked)))
+    for style, prefix in SEGMENT_STYLES.items():
+        (OUT / f"widget_digital_{style}.xml").write_text(layout(style, segment_time_view(prefix)))
+    print(f"Wrote {len(STYLES) + len(SEGMENT_STYLES)} layouts to {OUT}")
 
 
 if __name__ == "__main__":

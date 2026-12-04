@@ -34,9 +34,13 @@ import com.mapgie.secondtimezone.data.model.cityName
 import com.mapgie.secondtimezone.data.model.dateWindowFor
 import com.mapgie.secondtimezone.data.model.digitalLayoutFor
 import com.mapgie.secondtimezone.data.model.digitalPatterns
+import com.mapgie.secondtimezone.data.model.digitalTimeHeightDp
 import com.mapgie.secondtimezone.data.model.ghostColor
-import com.mapgie.secondtimezone.data.model.segmentGhost
+import com.mapgie.secondtimezone.data.model.segmentDigits
+import com.mapgie.secondtimezone.data.model.segmentGhostDigits
+import com.mapgie.secondtimezone.data.model.segmentTimeText
 import com.mapgie.secondtimezone.data.model.shownAt
+import java.time.ZoneId
 import java.util.Locale
 
 /**
@@ -46,6 +50,10 @@ import java.util.Locale
  * redraws from this app, no battery cost. Its dial and hands are the generated
  * white vectors, coloured by tint lists, and its timezone is set by id, so it
  * follows daylight saving on its own. The digital face is the same idea with TextClocks.
+ *
+ * The exception is the LCD and LED faces: their digits are pictures, set here for the
+ * minute being built and redrawn each minute ([MinuteRedraw]). Without leave to redraw,
+ * they are built as the Digital face instead ([ClockConfig.withoutRedraw]).
  */
 object ClockRemoteViews {
 
@@ -61,7 +69,9 @@ object ClockRemoteViews {
     fun build(context: Context, appWidgetId: Int, stored: ClockConfig, options: Bundle?): RemoteViews {
         val fontScale = context.resources.configuration.fontScale
         val now = Instant.now()
-        val config = stored.shownAt(now)
+        val config = stored.shownAt(now).let {
+            if (it.redrawnEveryMinute && !MinuteRedraw.allowed(context)) it.withoutRedraw() else it
+        }
         if (config.face.isDigital) {
             val twelveHour = config.hourFormat.isTwelveHour(DateFormat.is24HourFormat(context))
             return perSize(options) { s ->
@@ -230,10 +240,17 @@ object ClockRemoteViews {
         }
         views.setViewOutlinePreferredRadius(R.id.clock_bg, layout.cornerDp, TypedValue.COMPLEX_UNIT_DIP)
 
-        // TextClock picks the 12- or 24-hour pattern from the phone's setting; a forced
-        // format puts the same pattern in both.
-        views.setCharSequence(R.id.digital_time, "setFormat12Hour", patterns.time12)
-        views.setCharSequence(R.id.digital_time, "setFormat24Hour", patterns.time24)
+        if (config.digits.segment) {
+            applySegmentTime(views, config, layout, twelveHour, now)
+        } else {
+            // TextClock picks the 12- or 24-hour pattern from the phone's setting; a forced
+            // format puts the same pattern in both.
+            views.setCharSequence(R.id.digital_time, "setFormat12Hour", patterns.time12)
+            views.setCharSequence(R.id.digital_time, "setFormat24Hour", patterns.time24)
+            views.setString(R.id.digital_time, "setTimeZone", config.zoneId)
+            views.setTextColor(R.id.digital_time, config.handColor)
+            views.setTextViewTextSize(R.id.digital_time, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
+        }
         views.setCharSequence(R.id.digital_ampm, "setFormat12Hour", patterns.ampm12)
         views.setCharSequence(R.id.digital_ampm, "setFormat24Hour", patterns.ampm24)
 
@@ -246,20 +263,9 @@ object ClockRemoteViews {
         }
 
         for (id in DIGITAL_CLOCKS) views.setString(id, "setTimeZone", config.zoneId)
-        views.setTextColor(R.id.digital_time, config.handColor)
         views.setTextColor(R.id.digital_ampm, config.markColor)
         views.setTextColor(R.id.digital_date, config.markColor)
-        views.setTextViewTextSize(R.id.digital_time, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
         views.setTextViewTextSize(R.id.digital_ampm, TypedValue.COMPLEX_UNIT_DIP, layout.ampmTextDp)
-
-        // Segment styles: the unlit segments behind the time, the same font and size.
-        val style = config.digits
-        views.setViewVisibility(R.id.digital_ghost, if (style.ghost) View.VISIBLE else View.GONE)
-        if (style.ghost) {
-            views.setTextViewText(R.id.digital_ghost, segmentGhost(config.secondsShown, twelveHour))
-            views.setTextColor(R.id.digital_ghost, ghostColor(config.handColor, style.ghostAlpha))
-            views.setTextViewTextSize(R.id.digital_ghost, TypedValue.COMPLEX_UNIT_DIP, layout.timeTextDp)
-        }
 
         applyDigitalExtras(views, config, layout, patterns, twelveHour, now)
         applyFaceLabel(views, config, faceLabel)
@@ -267,6 +273,65 @@ object ClockRemoteViews {
         applyCommon(context, views, appWidgetId, config, panel)
         return views
     }
+
+    /**
+     * The LCD or LED time at [now] in the clock's timezone: each place its unlit segments
+     * (an 8, or a 1 for a 12-hour clock's first place) with the lit digit over them, sized
+     * from the style's advances so the row is the width the layout arithmetic expects.
+     * Opacity goes through the image alpha, not the tint (see applyCommon).
+     */
+    private fun applySegmentTime(
+        views: RemoteViews,
+        config: ClockConfig,
+        layout: DigitalLayout,
+        twelveHour: Boolean,
+        now: Instant,
+    ) {
+        val style = config.digits
+        val pictures = checkNotNull(style.segmentDrawables) { "$style has no digit pictures" }
+        val time = now.atZone(ZoneId.of(config.zoneId)).toLocalTime()
+        val lit = segmentDigits(time, twelveHour)
+        val unlit = segmentGhostDigits(twelveHour)
+        val height = digitalTimeHeightDp(layout, style)
+        val ink = tint(opaque(config.handColor))
+        val litAlpha = Color.alpha(config.handColor)
+        val unlitAlpha = Color.alpha(ghostColor(config.handColor, style.ghostAlpha))
+
+        fun paint(id: Int, alpha: Int) {
+            views.setColorStateList(id, "setImageTintList", ink)
+            views.setInt(id, "setImageAlpha", alpha)
+        }
+        SEGMENT_PLACES.forEachIndexed { i, place ->
+            views.setViewLayoutWidth(place.frame, layout.timeTextDp * style.digitEm, TypedValue.COMPLEX_UNIT_DIP)
+            views.setViewLayoutHeight(place.frame, height, TypedValue.COMPLEX_UNIT_DIP)
+            views.setImageViewResource(place.unlit, pictures.digits[unlit[i]])
+            paint(place.unlit, unlitAlpha)
+            val digit = lit[i]
+            if (digit == null) {
+                // INVISIBLE, not GONE: the dark place keeps its width.
+                views.setViewVisibility(place.lit, View.INVISIBLE)
+            } else {
+                views.setViewVisibility(place.lit, View.VISIBLE)
+                views.setImageViewResource(place.lit, pictures.digits[digit])
+                paint(place.lit, litAlpha)
+            }
+        }
+        views.setViewLayoutWidth(R.id.segment_colon, layout.timeTextDp * style.colonEm, TypedValue.COMPLEX_UNIT_DIP)
+        views.setViewLayoutHeight(R.id.segment_colon, height, TypedValue.COMPLEX_UNIT_DIP)
+        views.setImageViewResource(R.id.segment_colon, pictures.colon)
+        paint(R.id.segment_colon, litAlpha)
+        views.setContentDescription(R.id.segment_time, segmentTimeText(time, twelveHour))
+    }
+
+    /** One place of a segment time: its frame, unlit segments and lit digit. */
+    private class SegmentPlace(val frame: Int, val unlit: Int, val lit: Int)
+
+    private val SEGMENT_PLACES = listOf(
+        SegmentPlace(R.id.segment_place_1, R.id.segment_ghost_1, R.id.segment_digit_1),
+        SegmentPlace(R.id.segment_place_2, R.id.segment_ghost_2, R.id.segment_digit_2),
+        SegmentPlace(R.id.segment_place_3, R.id.segment_ghost_3, R.id.segment_digit_3),
+        SegmentPlace(R.id.segment_place_4, R.id.segment_ghost_4, R.id.segment_digit_4),
+    )
 
     /**
      * The weekday, AM/PM, date and day/night indicator: AM/PM after the time and the rest on
@@ -338,9 +403,12 @@ object ClockRemoteViews {
         }
     }
 
-    /** Every TextClock on the digital face, all set to the clock's timezone. */
+    /**
+     * Every TextClock on the digital face but the time, all set to the clock's timezone.
+     * The time is a TextClock too except on the LCD and LED faces, so it is set apart.
+     */
     private val DIGITAL_CLOCKS = intArrayOf(
-        R.id.digital_time, R.id.digital_ampm, R.id.digital_date, R.id.digital_weekday,
+        R.id.digital_ampm, R.id.digital_date, R.id.digital_weekday,
         R.id.side_weekday, R.id.side_ampm, R.id.side_date,
     )
 

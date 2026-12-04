@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 
 class DigitalClockTest {
 
@@ -249,5 +252,100 @@ class DigitalClockTest {
         assertEquals("Pill", DialShape.CIRCLE.labelFor(ClockFace.DIGITAL))
         assertEquals("Circle", DialShape.CIRCLE.labelFor(ClockFace.CLASSIC))
         assertEquals("Rounded", DialShape.ROUNDED.labelFor(ClockFace.DIGITAL))
+    }
+
+    private fun at(time: String) = LocalTime.parse(time)
+
+    @Test
+    fun `only the LCD and LED faces are redrawn by the app every minute`() {
+        val redrawn = ClockFace.entries.filter { ClockConfig(zoneId = "UTC", face = it).redrawnEveryMinute }
+        assertEquals(listOf(ClockFace.LCD, ClockFace.LED), redrawn)
+    }
+
+    @Test
+    fun `an LCD or LED clock shows no seconds`() {
+        listOf(ClockFace.LCD, ClockFace.LED).forEach { face ->
+            assertFalse(ClockConfig(zoneId = "UTC", face = face, showSeconds = true).secondsShown)
+        }
+        assertTrue(ClockConfig(zoneId = "UTC", face = ClockFace.DIGITAL, showSeconds = true).secondsShown)
+    }
+
+    @Test
+    fun `without leave to redraw, an LCD or LED clock shows the time in the phone's font, colours kept`() {
+        val lcd = ClockConfig(zoneId = "Asia/Tokyo", face = ClockFace.LCD, showSeconds = true)
+            .withPalette(ClockPalette.LCD)
+        val shown = lcd.withoutRedraw()
+        assertEquals(ClockFace.DIGITAL, shown.face)
+        assertEquals(DigitalStyle.CLEAN, shown.digits)
+        assertFalse(shown.secondsShown)
+        assertFalse(shown.redrawnEveryMinute)
+        assertEquals(ClockPalette.LCD, shown.matchingPalette)
+        assertEquals(lcd.zoneId, shown.zoneId)
+    }
+
+    @Test
+    fun `any other clock looks the same without leave to redraw`() {
+        ClockFace.entries.filter { it != ClockFace.LCD && it != ClockFace.LED }.forEach { face ->
+            val c = ClockConfig(zoneId = "UTC", face = face, digitalStyle = DigitalStyle.MONO, showSeconds = true)
+            assertEquals(c, c.withoutRedraw())
+        }
+    }
+
+    @Test
+    fun `a 24-hour segment clock lights every place, with a leading zero`() {
+        assertEquals(listOf(0, 9, 4, 1), segmentDigits(at("09:41"), twelveHour = false))
+        assertEquals(listOf(2, 1, 0, 5), segmentDigits(at("21:05"), twelveHour = false))
+        assertEquals(listOf(0, 0, 0, 0), segmentDigits(at("00:00"), twelveHour = false))
+    }
+
+    @Test
+    fun `a 12-hour segment clock leaves its first place dark before 10 o'clock`() {
+        assertEquals(listOf(null, 9, 4, 1), segmentDigits(at("09:41"), twelveHour = true))
+        assertEquals(listOf(null, 9, 4, 1), segmentDigits(at("21:41"), twelveHour = true))
+        assertEquals(listOf(1, 0, 0, 5), segmentDigits(at("10:05"), twelveHour = true))
+    }
+
+    @Test
+    fun `a 12-hour segment clock shows midnight and noon as 12`() {
+        assertEquals(listOf(1, 2, 3, 0), segmentDigits(at("00:30"), twelveHour = true))
+        assertEquals(listOf(1, 2, 0, 0), segmentDigits(at("12:00"), twelveHour = true))
+    }
+
+    @Test
+    fun `a 12-hour first place only ever lights a 1, which is all its unlit segments cover`() {
+        val firsts = (0 until 24 * 60).map { segmentDigits(LocalTime.of(it / 60, it % 60), twelveHour = true).first() }
+        assertEquals(setOf(null, 1), firsts.toSet())
+        assertEquals(1, segmentGhostDigits(twelveHour = true).first())
+    }
+
+    @Test
+    fun `the widget's unlit digits match the ones the preview writes`() {
+        for (twelve in listOf(false, true)) {
+            val (a, b, c, d) = segmentGhostDigits(twelve)
+            assertEquals(segmentGhost(showSeconds = false, twelveHour = twelve), "$a$b:$c$d")
+        }
+    }
+
+    @Test
+    fun `a screen reader hears the time as the segment clock shows it`() {
+        assertEquals("9:41", segmentTimeText(at("21:41"), twelveHour = true))
+        assertEquals("21:41", segmentTimeText(at("21:41"), twelveHour = false))
+        assertEquals("09:41", segmentTimeText(at("09:41"), twelveHour = false))
+    }
+
+    @Test
+    fun `the redraw lands at the start of the next minute`() {
+        assertEquals(Instant.parse("2026-12-09T12:01:00Z"), nextMinute(Instant.parse("2026-12-09T12:00:36.500Z")))
+        // Exactly on the minute, the next redraw is the following one.
+        assertEquals(Instant.parse("2026-12-09T12:02:00Z"), nextMinute(Instant.parse("2026-12-09T12:01:00Z")))
+    }
+
+    @Test
+    fun `the minute turns at the same moment in every timezone`() {
+        val now = Instant.parse("2026-12-09T12:00:36Z")
+        ZoneId.getAvailableZoneIds().forEach { id ->
+            val turn = nextMinute(now).atZone(ZoneId.of(id))
+            assertEquals(id, 0, turn.second)
+        }
     }
 }

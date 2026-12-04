@@ -1,5 +1,6 @@
 package com.mapgie.secondtimezone.widget
 
+import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -15,13 +16,19 @@ import kotlinx.coroutines.launch
  * 12/24-hour setting, timezone or language changes (the digital face is sized and worded
  * for them, the time difference is measured from the phone's zone), and when a clock's
  * look changes with the hour ([WidgetRefresh]).
+ *
+ * The LCD and LED clocks are the exception to the launcher keeping time: they are rebuilt
+ * each minute ([MinuteRedraw]), and all clocks are rebuilt when the user allows exact
+ * alarms, so those two switch from the phone's font to their digits.
  */
 class ClockWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED, WidgetRefresh.ACTION ->
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED, WidgetRefresh.ACTION ->
                 onUpdate(context, AppWidgetManager.getInstance(context), placedIds(context))
+            MinuteRedraw.ACTION -> redrawMinute(context)
             else -> super.onReceive(context, intent)
         }
     }
@@ -33,6 +40,24 @@ class ClockWidgetProvider : AppWidgetProvider() {
             try {
                 appWidgetIds.forEach { id -> render(context, manager, app.clockWidgetStore, id) }
                 WidgetRefresh.schedule(context, app.clockWidgetStore)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    /** The minute has turned: rebuild only the clocks whose time the app draws. */
+    private fun redrawMinute(context: Context) {
+        val pending = goAsync()
+        val app = context.applicationContext as SecondTimezoneApplication
+        val manager = AppWidgetManager.getInstance(context)
+        app.appScope.launch {
+            try {
+                val store = app.clockWidgetStore
+                placedIds(context).forEach { id ->
+                    if (store.get(id)?.redrawnEveryMinute == true) render(context, manager, store, id)
+                }
+                WidgetRefresh.schedule(context, store)
             } finally {
                 pending.finish()
             }

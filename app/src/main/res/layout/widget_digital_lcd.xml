@@ -172,42 +172,113 @@
                 </LinearLayout>
 
                 <!--
-                    The time over its unlit segments (digital_ghost, "88:88"), shown only by
-                    the segment styles. The time is end-aligned so a 12-hour "9:41" leaves
-                    the first digit dark. Tabular figures keep the width steady.
+                    The time as pictures, swapped by the app once a minute: a widget can't
+                    use the app's fonts. Four places and a colon, sized per widget size;
+                    a 12-hour clock's first place is only a 1, dark before 10 o'clock.
+                    The time is read out from this row's content description.
                 -->
-                <FrameLayout
+                <LinearLayout
+                    android:id="@+id/segment_time"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/digital_ghost"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/segment_lcd"
-                        android:fontFeatureSettings="tnum"
+                    <FrameLayout
+                        android:id="@+id/segment_place_1"
+                        android:layout_width="26dp"
+                        android:layout_height="41dp">
+
+                        <ImageView
+                            android:id="@+id/segment_ghost_1"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+
+                        <ImageView
+                            android:id="@+id/segment_digit_1"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/segment_place_2"
+                        android:layout_width="26dp"
+                        android:layout_height="41dp">
+
+                        <ImageView
+                            android:id="@+id/segment_ghost_2"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+
+                        <ImageView
+                            android:id="@+id/segment_digit_2"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+                    </FrameLayout>
+
+                    <ImageView
+                        android:id="@+id/segment_colon"
+                        android:layout_width="10dp"
+                        android:layout_height="41dp"
                         android:importantForAccessibility="no"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="88:88"
-                        android:textColor="@color/clock_preview_hands"
-                        android:textSize="40sp"
-                        android:visibility="gone" />
+                        android:scaleType="fitXY"
+                        android:src="@drawable/segment_lcd_colon" />
 
-                    <TextClock
-                        android:id="@+id/digital_time"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end"
-                        android:fontFamily="@font/segment_lcd"
-                        android:fontFeatureSettings="tnum"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:format12Hour="h:mm"
-                        android:format24Hour="HH:mm"
-                        android:textColor="@color/clock_preview_hands"
-                        android:textSize="40sp" />
-                </FrameLayout>
+                    <FrameLayout
+                        android:id="@+id/segment_place_3"
+                        android:layout_width="26dp"
+                        android:layout_height="41dp">
+
+                        <ImageView
+                            android:id="@+id/segment_ghost_3"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+
+                        <ImageView
+                            android:id="@+id/segment_digit_3"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/segment_place_4"
+                        android:layout_width="26dp"
+                        android:layout_height="41dp">
+
+                        <ImageView
+                            android:id="@+id/segment_ghost_4"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+
+                        <ImageView
+                            android:id="@+id/segment_digit_4"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitXY"
+                            android:src="@drawable/segment_lcd_8" />
+                    </FrameLayout>
+                </LinearLayout>
 
                 <TextClock
                     android:id="@+id/digital_ampm"

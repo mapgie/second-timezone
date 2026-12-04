@@ -171,43 +171,19 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <!--
-                    The time over its unlit segments (digital_ghost, "88:88"), shown only by
-                    the segment styles. The time is end-aligned so a 12-hour "9:41" leaves
-                    the first digit dark. Tabular figures keep the width steady.
-                -->
-                <FrameLayout
+                <!-- Tabular figures keep the width steady as the time changes. -->
+                <TextClock
+                    android:id="@+id/digital_time"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content">
-
-                    <TextView
-                        android:id="@+id/digital_ghost"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif"
-                        android:fontFeatureSettings="tnum"
-                        android:importantForAccessibility="no"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:text="88:88"
-                        android:textColor="@color/clock_preview_hands"
-                        android:textSize="40sp"
-                        android:visibility="gone" />
-
-                    <TextClock
-                        android:id="@+id/digital_time"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="end"
-                        android:fontFamily="sans-serif"
-                        android:fontFeatureSettings="tnum"
-                        android:includeFontPadding="false"
-                        android:maxLines="1"
-                        android:format12Hour="h:mm"
-                        android:format24Hour="HH:mm"
-                        android:textColor="@color/clock_preview_hands"
-                        android:textSize="40sp" />
-                </FrameLayout>
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:format12Hour="h:mm"
+                    android:format24Hour="HH:mm"
+                    android:textColor="@color/clock_preview_hands"
+                    android:textSize="40sp" />
 
                 <TextClock
                     android:id="@+id/digital_ampm"
