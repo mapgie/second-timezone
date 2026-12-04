@@ -17,6 +17,20 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.9.0-beta.1] - 2026-12-04
+
+### Added
+- Build your own analogue face: choose the markings, the hands and a rim separately.
+- New markings: none, fives, railway, all the hour numerals, minute numerals and pilot. The chronograph's track has longer lines every five seconds.
+- New hands: sword, skeleton, paddle and squiggle, plus pointers and orbiting dots in place of hands.
+- A rim round the dial: a thin line or a band, in the markings' colour.
+- Ready-made looks to start from: Pilot, Wall clock, Station, Pop and Orbit, beside the original five.
+
+### Changed
+- The rounded square background is now a squircle, and the markings follow its edge.
+- Minimal, Classic, Bold, Numerals and Chronograph are presets of the analogue face. Clocks already on the home screen keep their look.
+
+---
 ## [0.8.0-beta.1] - 2026-12-04
 
 ### Added
