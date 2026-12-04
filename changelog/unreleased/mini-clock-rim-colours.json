@@ -1,0 +1,11 @@
+{
+  "bump": "minor",
+  "added": [
+    "The mini digital clock towards 6 o'clock can have its own background, text and rim colours, set where you add it.",
+    "The rim round the dial can have its own colour, or keep the markings' colour."
+  ],
+  "changed": [
+    "\"Time in digits\" is now \"Add mini digital clock\".",
+    "Rows of choices that scroll sideways show part of the next choice and fade at the edge, so it is clear there are more."
+  ]
+}

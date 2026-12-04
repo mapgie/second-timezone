@@ -20,6 +20,10 @@ class ClockConfigTest {
             marks = DialMarks.MINUTE_NUMERALS,
             hands = HandStyle.ORBIT,
             rim = DialRim.BAND,
+            rimColor = 0xFFC0C0C0.toInt(),
+            timeInDigits = TimeInDigits.PHONE,
+            miniFillColor = 0xFF102030.toInt(),
+            miniTextColor = 0xFFFFFFFF.toInt(),
             shape = DialShape.ROUNDED,
             faceColor = 0x80123456.toInt(),
             markColor = 0xFFABCDEF.toInt(),
@@ -376,5 +380,39 @@ class ClockConfigTest {
         assertTrue(tokyo.copy(shape = DialShape.ROUNDED).squircleDial)
         assertFalse(tokyo.copy(shape = DialShape.CIRCLE).squircleDial)
         assertFalse(tokyo.copy(shape = DialShape.NONE).squircleDial)
+    }
+
+    @Test
+    fun `the mini clock follows the clock's colours until given its own`() {
+        val c = tokyo.copy(markColor = 0xFF112233.toInt(), timeInDigits = TimeInDigits.CLOCK)
+        assertNull(c.miniFillColor)
+        assertEquals(c.markColor, c.miniText)
+        assertEquals(c.markColor, c.miniRim)
+        val own = c.copy(miniTextColor = 0xFFFF0000.toInt(), miniRimColor = 0xFF00FF00.toInt())
+        assertEquals(0xFFFF0000.toInt(), own.miniText)
+        assertEquals(0xFF00FF00.toInt(), own.miniRim)
+    }
+
+    @Test
+    fun `a clock stored before the mini clock had colours keeps following the clock`() {
+        val c = ClockConfig.decode("zone=UTC\ntimeInDigits=clock")!!
+        assertNull(c.miniFillColor)
+        assertNull(c.miniTextColor)
+        assertNull(c.miniRimColor)
+    }
+
+    @Test
+    fun `a mini clock colour put back to the clock's reads back as the clock's`() {
+        val c = tokyo.copy(miniRimColor = 0xFF00FF00.toInt()).copy(miniRimColor = null)
+        assertEquals(c, ClockConfig.decode(c.encode()))
+        assertNull(ClockConfig.decode(c.encode())!!.miniRimColor)
+    }
+
+    @Test
+    fun `the rim takes the markings' colour until given its own`() {
+        val c = tokyo.copy(markColor = 0xFF112233.toInt(), rim = DialRim.BAND)
+        assertEquals(c.markColor, c.rimShown)
+        assertEquals(0xFFC0C0C0.toInt(), c.copy(rimColor = 0xFFC0C0C0.toInt()).rimShown)
+        assertNull(ClockConfig.decode("zone=UTC\nrim=band")!!.rimColor)
     }
 }

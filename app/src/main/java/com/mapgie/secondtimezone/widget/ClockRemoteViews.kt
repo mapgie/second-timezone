@@ -157,7 +157,7 @@ object ClockRemoteViews {
     }
 
     /**
-     * The ring round the edge, under the hands, coloured like the markings. Set either way:
+     * The ring round the edge, under the hands, in its own colour or the markings'. Set either way:
      * the host re-applies an update onto the views it has, so a rim turned off would linger.
      */
     private fun applyRim(views: RemoteViews, config: ClockConfig, rim: Int?) {
@@ -167,7 +167,7 @@ object ClockRemoteViews {
         }
         views.setViewVisibility(R.id.clock_rim, View.VISIBLE)
         views.setImageViewResource(R.id.clock_rim, rim)
-        views.setColorStateList(R.id.clock_rim, "setImageTintList", tint(config.markColor))
+        views.setColorStateList(R.id.clock_rim, "setImageTintList", tint(config.rimShown))
     }
 
     private fun applyDateWindow(context: Context, views: RemoteViews, config: ClockConfig, date: DateWindow?, now: Instant) {
@@ -256,7 +256,7 @@ object ClockRemoteViews {
             // changes with it on a trip. Always set: the launcher may re-apply this to a
             // view that still holds the clock's own zone.
             views.setString(id, "setTimeZone", config.timeWindowZoneId)
-            views.setTextColor(id, config.markColor)
+            views.setTextColor(id, config.miniText)
         }
         views.setCharSequence(R.id.window_time, "setFormat12Hour", patterns.time12)
         views.setCharSequence(R.id.window_time, "setFormat24Hour", patterns.time24)
@@ -264,9 +264,11 @@ object ClockRemoteViews {
         views.setCharSequence(R.id.window_ampm, "setFormat24Hour", patterns.ampm24)
         views.setTextViewTextSize(R.id.window_time, TypedValue.COMPLEX_UNIT_DIP, window.textDp)
         views.setTextViewTextSize(R.id.window_ampm, TypedValue.COMPLEX_UNIT_DIP, window.ampmTextDp)
-        views.setColorStateList(R.id.time_window, "setBackgroundTintList", tint(config.markColor))
+        // The fill is clear unless chosen; set either way, as the host re-applies updates.
+        views.setColorStateList(R.id.time_window, "setBackgroundTintList", tint(config.miniFillColor ?: Color.TRANSPARENT))
+        views.setColorStateList(R.id.time_window_frame, "setBackgroundTintList", tint(config.miniRim))
         val side = px(context, window.sidePaddingDp)
-        views.setViewPadding(R.id.time_window, side, px(context, 1f), side, px(context, 1f))
+        views.setViewPadding(R.id.time_window_frame, side, px(context, 1f), side, px(context, 1f))
         // FrameLayout centres it, then a top margin moves it down by that much.
         views.setViewLayoutMargin(R.id.time_window, RemoteViews.MARGIN_TOP, window.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
     }
