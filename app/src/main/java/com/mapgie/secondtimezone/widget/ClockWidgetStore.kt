@@ -24,6 +24,8 @@ class ClockWidgetStore(private val context: Context) {
 
     private fun key(appWidgetId: Int) = stringPreferencesKey("$PREFIX$appWidgetId")
 
+    private fun hiddenKey(appWidgetId: Int) = stringPreferencesKey("$HIDDEN_PREFIX$appWidgetId")
+
     /** Every stored config by widget id. Widgets since removed are put away in [putAwayWidgets]. */
     val all: Flow<Map<Int, ClockConfig>> = context.clockWidgetDataStore.data.map { prefs ->
         prefs.asMap().mapNotNull { (k, v) ->
@@ -36,8 +38,33 @@ class ClockWidgetStore(private val context: Context) {
     suspend fun get(appWidgetId: Int): ClockConfig? =
         ClockConfig.decode(context.clockWidgetDataStore.data.first()[key(appWidgetId)])
 
+    /** Saves a widget's settings. A widget set up again comes back onto the board ([hidden]). */
     suspend fun put(appWidgetId: Int, config: ClockConfig) {
-        context.clockWidgetDataStore.edit { it[key(appWidgetId)] = config.encode() }
+        context.clockWidgetDataStore.edit {
+            it[key(appWidgetId)] = config.encode()
+            it.remove(hiddenKey(appWidgetId))
+        }
+    }
+
+    /**
+     * Widget ids taken off the app's board ([putAwayFromBoard]). Android can report a widget
+     * id as placed that no home screen shows: a launcher that answered a placement and then
+     * never put the widget down keeps it bound, and only the launcher can delete it.
+     */
+    val hidden: Flow<Set<Int>> = context.clockWidgetDataStore.data.map { prefs ->
+        prefs.asMap().keys.mapNotNull { k ->
+            if (!k.name.startsWith(HIDDEN_PREFIX)) null else k.name.removePrefix(HIDDEN_PREFIX).toIntOrNull()
+        }.toSet()
+    }
+
+    /**
+     * Takes a widget off the board: its clock is put away with its settings, as if the
+     * widget had been removed, and the id is no longer listed. If the widget is on a home
+     * screen after all it asks to be set up there, and setting it up lists it again ([put]).
+     */
+    suspend fun putAwayFromBoard(appWidgetId: Int, nowMillis: Long = System.currentTimeMillis()) {
+        putAwayWidgets(intArrayOf(appWidgetId), nowMillis)
+        context.clockWidgetDataStore.edit { it[hiddenKey(appWidgetId)] = HIDDEN }
     }
 
     /** Clocks put away, the most recently put away first. */
@@ -59,7 +86,10 @@ class ClockWidgetStore(private val context: Context) {
     suspend fun putAwayWidgets(appWidgetIds: IntArray, nowMillis: Long = System.currentTimeMillis()) {
         context.clockWidgetDataStore.edit { prefs ->
             val removed = appWidgetIds.asList().mapNotNull { ClockConfig.decode(prefs[key(it)]) }
-            appWidgetIds.forEach { prefs.remove(key(it)) }
+            appWidgetIds.forEach {
+                prefs.remove(key(it))
+                prefs.remove(hiddenKey(it))
+            }
             val before = prefs.asMap().mapNotNull { (k, v) ->
                 if (!k.name.startsWith(SAVED_PREFIX)) null else SavedClock.decode(k.name, v as? String)
             }
@@ -80,13 +110,20 @@ class ClockWidgetStore(private val context: Context) {
     suspend fun remap(oldIds: IntArray, newIds: IntArray) {
         context.clockWidgetDataStore.edit { prefs ->
             val moved = oldIds.zip(newIds).mapNotNull { (old, new) -> prefs[key(old)]?.let { new to it } }
-            oldIds.forEach { prefs.remove(key(it)) }
+            val hiddenNew = oldIds.zip(newIds).filter { (old, _) -> prefs[hiddenKey(old)] != null }.map { it.second }
+            oldIds.forEach {
+                prefs.remove(key(it))
+                prefs.remove(hiddenKey(it))
+            }
             moved.forEach { (new, raw) -> prefs[key(new)] = raw }
+            hiddenNew.forEach { prefs[hiddenKey(it)] = HIDDEN }
         }
     }
 
     private companion object {
         const val PREFIX = "widget_"
         const val SAVED_PREFIX = "saved_"
+        const val HIDDEN_PREFIX = "hidden_"
+        const val HIDDEN = "1"
     }
 }

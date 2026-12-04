@@ -41,6 +41,18 @@ class PlacedClocksTest {
     }
 
     @Test
+    fun `clocks taken off the board are not listed`() {
+        val rows = placedClocks(listOf(1, 2, 5), mapOf(1 to tokyo, 2 to lisbon), at, hidden = setOf(2, 5))
+        assertEquals(listOf(1), rows.map { it.appWidgetId })
+    }
+
+    @Test
+    fun `hiding a widget that is not placed changes nothing`() {
+        val rows = placedClocks(listOf(1, 2), mapOf(1 to tokyo, 2 to lisbon), at, hidden = setOf(9))
+        assertEquals(listOf(2, 1), rows.map { it.appWidgetId })
+    }
+
+    @Test
     fun `one clock on the board takes the whole row`() {
         assertEquals(1, boardColumns(widthDp = 380f, clocks = 1))
     }

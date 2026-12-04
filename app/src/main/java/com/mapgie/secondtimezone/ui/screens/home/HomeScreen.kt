@@ -27,12 +27,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -101,18 +102,12 @@ fun HomeScreen() {
 
     val canPin = remember { AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported }
 
+    // The widget whose clock the user is about to take off the board, by id.
+    var puttingAway by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    // Add clock is in the bottom bar (MainActivity), clear of the list.
     Scaffold(
         topBar = { TopAppBar(title = { Text("Clocks") }) },
-        floatingActionButton = {
-            if (canPin) {
-                ExtendedFloatingActionButton(
-                    // Set the clock up first: it is then placed at a size that suits its face.
-                    onClick = { context.startActivity(ClockConfigActivity.newClockIntent(context)) },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Add clock") },
-                )
-            }
-        },
     ) { innerPadding ->
         val list = clocks
         when {
@@ -132,6 +127,7 @@ fun HomeScreen() {
                 onEdit = { id -> context.startActivity(ClockConfigActivity.editIntent(context, id)) },
                 onPlaceSaved = { key -> context.startActivity(ClockConfigActivity.newClockIntent(context, key)) },
                 onForget = { key -> forgetting = key },
+                onPutAway = { id -> puttingAway = id },
                 onVersion = { showChangelog = true },
                 modifier = Modifier.padding(innerPadding),
             )
@@ -147,6 +143,18 @@ fun HomeScreen() {
                 forgetting = null
             },
             onKeep = { forgetting = null },
+        )
+    }
+
+    val puttingAwayClock = clocks?.firstOrNull { it.appWidgetId == puttingAway }
+    if (puttingAwayClock != null) {
+        PutAwayDialog(
+            label = puttingAwayClock.config?.displayLabel,
+            onPutAway = {
+                vm.putAway(puttingAwayClock.appWidgetId)
+                puttingAway = null
+            },
+            onCancel = { puttingAway = null },
         )
     }
 
@@ -173,6 +181,7 @@ private fun ClockBoard(
     onEdit: (Int) -> Unit,
     onPlaceSaved: (String) -> Unit,
     onForget: (String) -> Unit,
+    onPutAway: (Int) -> Unit,
     onVersion: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -184,15 +193,22 @@ private fun ClockBoard(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = side, end = side, top = 8.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             items(ready, key = { it.appWidgetId }) { clock ->
-                BoardClock(clock.config!!, onClick = { onEdit(clock.appWidgetId) })
+                BoardClock(
+                    config = clock.config!!,
+                    onClick = { onEdit(clock.appWidgetId) },
+                    onPutAway = { onPutAway(clock.appWidgetId) },
+                )
             }
             items(unset, key = { it.appWidgetId }, span = { GridItemSpan(maxLineSpan) }) { clock ->
-                UnsetClockRow(onClick = { onEdit(clock.appWidgetId) })
+                UnsetClockRow(
+                    onClick = { onEdit(clock.appWidgetId) },
+                    onPutAway = { onPutAway(clock.appWidgetId) },
+                )
             }
             if (saved.isNotEmpty()) {
                 item(key = "put-away", span = { GridItemSpan(maxLineSpan) }) {
@@ -214,7 +230,7 @@ private fun ClockBoard(
 }
 
 @Composable
-private fun BoardClock(config: ClockConfig, onClick: () -> Unit) {
+private fun BoardClock(config: ClockConfig, onClick: () -> Unit, onPutAway: () -> Unit) {
     // Re-read the offset each minute, so "3 hours ahead" follows a daylight-saving change.
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
@@ -223,33 +239,87 @@ private fun BoardClock(config: ClockConfig, onClick: () -> Unit) {
             now = Instant.now()
         }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .semantics(mergeDescendants = true) { role = Role.Button }
-            .clickable(onClickLabel = "Edit clock", onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        ClockPreview(
-            config = config,
-            modifier = Modifier.widthIn(max = BOARD_MAX_CLOCK_DP.dp).fillMaxWidth(),
-            // As the home screen shows it: LCD and LED in the phone's font until allowed.
-            redrawAllowed = rememberRedrawAllowed(),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = boardCaption(config, deviceZone(), now),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .semantics(mergeDescendants = true) { role = Role.Button }
+                .clickable(onClickLabel = "Edit clock", onClick = onClick)
+                .padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ClockPreview(
+                config = config,
+                modifier = Modifier.widthIn(max = BOARD_MAX_CLOCK_DP.dp).fillMaxWidth(),
+                // As the home screen shows it: LCD and LED in the phone's font until allowed.
+                redrawAllowed = rememberRedrawAllowed(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = boardCaption(config, deviceZone(), now),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        ClockMenu(
+            label = config.displayLabel,
+            onPutAway = onPutAway,
+            modifier = Modifier.align(Alignment.TopEnd),
         )
     }
 }
 
+/**
+ * A clock's menu on the board. Its one item takes the clock off the board, for a widget
+ * Android lists that no home screen shows ([PutAwayDialog]).
+ */
 @Composable
-private fun UnsetClockRow(onClick: () -> Unit) {
+private fun ClockMenu(label: String?, onPutAway: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = if (label != null) "More for $label" else "More for this clock",
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Put away") },
+                onClick = {
+                    open = false
+                    onPutAway()
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Asks before taking a clock off the board. Removing a widget from the home screen puts
+ * its clock away by itself; this is for one that is listed but isn't there.
+ */
+@Composable
+private fun PutAwayDialog(label: String?, onPutAway: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (label != null) "Put $label away?" else "Take this clock off the list?") },
+        text = {
+            Text(
+                "For a clock that isn't on your home screen, though it's listed here. " +
+                    (if (label != null) "It moves to Put away with its settings, ready to place again. " else "") +
+                    "If it is on your home screen after all, it asks to be set up there.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onPutAway) { Text("Put away") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun UnsetClockRow(onClick: () -> Unit, onPutAway: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -269,6 +339,7 @@ private fun UnsetClockRow(onClick: () -> Unit) {
                 )
             }
             Icon(Icons.Filled.ChevronRight, contentDescription = null)
+            ClockMenu(label = null, onPutAway = onPutAway)
         }
     }
 }

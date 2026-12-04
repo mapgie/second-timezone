@@ -221,6 +221,9 @@ A launcher doesn't open the configure activity for a widget placed with `request
 **When the app can place a widget again, keep a removed widget's settings instead of deleting them**
 `onDeleted` is the only notice a widget is gone, and a user who removes a clock until the next trip doesn't expect to set it up from scratch. Move its settings to a key of its own there (newest first, with the time), drop copies with the same settings so the list doesn't fill with twins, cap it, and let the user forget one explicitly, with a confirmation. Placing one again passes its key through the pin callback, so it leaves the list only once it is really back on the home screen.
 
+**A widget id Android reports may be on no home screen: let the user take it off the list**
+`getAppWidgetIds` lists every id bound to the provider, and a launcher can answer `requestPinAppWidget` (callback and all, so the settings get saved) and then never put the widget down. The id stays bound, no `onDeleted` comes, and only the host that holds it can delete it, so a list built from those ids shows a clock nobody can remove. Give each listed clock a way off the list: put its settings away as removal would, and remember the id as hidden rather than trusting the launcher. Clear the mark when the id is set up again or deleted, so a widget that was there after all comes back.
+
 ### Editing screens
 
 **A screen holding a draft needs its own back handling**
