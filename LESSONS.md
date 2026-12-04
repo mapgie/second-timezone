@@ -220,3 +220,8 @@ A launcher doesn't open the configure activity for a widget placed with `request
 
 **When the app can place a widget again, keep a removed widget's settings instead of deleting them**
 `onDeleted` is the only notice a widget is gone, and a user who removes a clock until the next trip doesn't expect to set it up from scratch. Move its settings to a key of its own there (newest first, with the time), drop copies with the same settings so the list doesn't fill with twins, cap it, and let the user forget one explicitly, with a confirmation. Placing one again passes its key through the pin callback, so it leaves the list only once it is really back on the home screen.
+
+### Editing screens
+
+**A screen holding a draft needs its own back handling**
+A settings screen that edits a copy and saves on a button loses the copy to the system back, which finishes the activity without a word, and a dialog on top makes it worse: one back closes the dialog, the next takes the whole draft. Keep the state the screen opened on beside the draft, and while they differ intercept back (`BackHandler(enabled = changed)`) and the close button with Save / Discard / Keep editing, where back and a tap outside keep editing. With nothing changed, let back leave straight away.

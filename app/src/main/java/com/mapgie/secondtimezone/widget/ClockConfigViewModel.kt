@@ -35,6 +35,10 @@ class ClockConfigViewModel(
     /** Null until the stored config (or a fresh default) has loaded. */
     val config: StateFlow<ClockConfig?> = _config.asStateFlow()
 
+    private val _opened = MutableStateFlow<ClockConfig?>(null)
+    /** The clock as the screen opened on it, to tell whether anything has changed since. */
+    val opened: StateFlow<ClockConfig?> = _opened.asStateFlow()
+
     private val _isNew = MutableStateFlow(true)
     val isNew: StateFlow<Boolean> = _isNew.asStateFlow()
 
@@ -49,7 +53,9 @@ class ClockConfigViewModel(
                 else -> null
             }
             _isNew.value = stored == null
-            _config.value = stored ?: ClockConfig(zoneId = defaultZoneId(), face = shape.defaultFace)
+            val start = stored ?: ClockConfig(zoneId = defaultZoneId(), face = shape.defaultFace)
+            _opened.value = start
+            _config.value = start
         }
         viewModelScope.launch {
             _zones.value = withContext(Dispatchers.Default) { zoneCatalog(Instant.now()) }
