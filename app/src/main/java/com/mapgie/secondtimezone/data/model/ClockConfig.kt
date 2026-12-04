@@ -33,6 +33,8 @@ data class ClockConfig(
     val date: DateDisplay = DateDisplay.NONE,
     /** Whether it is day or night there: a sub-dial at 6 o'clock, or beside the date. */
     val indicator: DayNightIndicator = DayNightIndicator.NONE,
+    /** The time in digits towards 6 o'clock on a face with hands, above the small dial if both. */
+    val timeInDigits: TimeInDigits = TimeInDigits.NONE,
     /**
      * The Digital face's font, one of [DigitalStyle.fonts]. Kept while another face is
      * chosen, so going back to Digital brings it back. What a face draws is [digits].
@@ -61,6 +63,18 @@ data class ClockConfig(
 
     /** An analogue face with a date window at 3 o'clock. */
     val hasDateWindow: Boolean get() = !face.isDigital && date != DateDisplay.NONE
+
+    /** An analogue face with the small dial towards 6 o'clock: sun and moon, or the time difference. */
+    val hasSubDial: Boolean get() = !face.isDigital && indicator != DayNightIndicator.NONE
+
+    /**
+     * An analogue face with the time in digits towards 6 o'clock. A digital face is digits
+     * already, so it shows none, and keeps the choice for when the hands come back.
+     */
+    val hasTimeWindow: Boolean get() = !face.isDigital && timeInDigits != TimeInDigits.NONE
+
+    /** The timezone the time window shows, or null for the phone's own, which follows it on a trip. */
+    val timeWindowZoneId: String? get() = if (timeInDigits == TimeInDigits.PHONE) null else zoneId
 
     /** The weekday shows on the face or in the date line (red on Sundays). */
     val showsWeekday: Boolean get() = date == DateDisplay.DAY_DATE
@@ -186,6 +200,7 @@ data class ClockConfig(
         "hourFormat" to hourFormat.id,
         "date" to date.id,
         "indicator" to indicator.id,
+        "timeInDigits" to timeInDigits.id,
         "digitalStyle" to digitalStyle.id,
         "fadeToNight" to fadeToNight.toString(),
         "nightFaceColor" to nightFaceColor.toString(),
@@ -262,6 +277,7 @@ data class ClockConfig(
                 date        = map["date"]?.let { DateDisplay.fromId(it) } ?: legacyDate,
                 indicator   = if (storedIndicator == LEGACY_TWO_TONE) DayNightIndicator.SUN_MOON
                               else DayNightIndicator.fromId(storedIndicator) ?: d.indicator,
+                timeInDigits = TimeInDigits.fromId(map["timeInDigits"]) ?: d.timeInDigits,
                 digitalStyle = storedStyle?.takeIf { it.isFont } ?: d.digitalStyle,
                 fadeToNight = map["fadeToNight"]?.toBooleanStrictOrNull() ?: (storedIndicator == LEGACY_TWO_TONE),
                 nightFaceColor   = map["nightFaceColor"]?.toIntOrNull() ?: d.nightFaceColor,
@@ -417,6 +433,24 @@ enum class DateDisplay(val id: String, val label: String) {
     NONE("none", "Off"),
     DATE("date", "Date"),
     DAY_DATE("daydate", "Day and date");
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * The time in digits towards 6 o'clock on a face with hands ([TimeWindow]): a live
+ * TextClock, which the launcher ticks. Labels follow the "Time in digits" heading.
+ */
+enum class TimeInDigits(val id: String, val label: String) {
+    NONE("none", "Off"),
+
+    /** This clock's own time, as the hands show it. */
+    CLOCK("clock", "This clock's"),
+
+    /** The phone's time, whichever timezone it is in. */
+    PHONE("phone", "Phone's");
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }

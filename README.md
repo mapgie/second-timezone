@@ -4,11 +4,14 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
+- **Put away, not lost.** Removing a clock from the home screen keeps it in the app under Put away, settings and all, ready to place again for the next trip. Forget it there to delete it.
+- **Set up first, placed to fit.** Add clock in the app opens the clock's settings before it goes on the home screen, then places it at a size that suits the face: four cells across for Digital, LCD and LED, three cells square for the others. The home screen's widget list has both, Timezone clock and Wide timezone clock. Android won't let an app resize a placed widget, so a clock switched to a digital face says to drag it wider.
 - **Build your own analogue face** from 11 markings (none, dots, fives, batons, minutes, railway, quarter numerals, all the hour numerals, minute numerals, pilot, chronograph), 11 hands (from tapered and sword to a wavy squiggle, or no hands at all: pointers or orbiting dots) and a rim (none, a line or a band). Or start from one of ten presets: Minimal, Classic, Bold, Numerals, Chronograph, Pilot, Wall clock, Station, Pop and Orbit.
 - **Digital faces too:** Digital, Stacked (hours over minutes), and seven-segment LCD and LED.
 - **Circle, squircle or no background**, with adjustable opacity. On the squircle the markings follow its edge, as on a square wall clock.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
+- **Hands and digits:** a clock with hands can show the time in digits towards 6 o'clock as well, its own or your phone's, like an ana-digi watch. With the sun and moon on too, the digits sit above them.
 - **Fade to night colours.** Pick a second set of colours for the night and the face fades to them over the hour around 18:00 there, and back around 6:00. The background blends in steps; the hands and time switch once, to whichever set reads better.
 - **Digital in six fonts** (Clean, Thin, Bold, Condensed, Serif, Mono), and every digital face **in 12 or 24 hours:** follow the phone's setting or pick one per clock. The digits sit on a landscape panel fitted around them, like a bedside clock's display, so a wide widget gets big digits. On a wide, short widget the weekday and AM/PM sit to the left of the time and the date to the right, like a wall clock.
 - **Colours:** nine presets, or pick your own for the background, markings, hands and second hand, by day and, if the clock fades, at night. The app tells you when the hands would be hard to read.
@@ -26,11 +29,15 @@ Requires Android 12 (API 31) or later.
 | Piece | Where |
 |---|---|
 | Widget provider | `widget/ClockWidgetProvider.kt` |
+| Widget types and their sizes | `widget/WidgetTypes.kt`, `data/model/WidgetShape.kt`, `res/xml/clock_widget*_info.xml` |
+| Placing a clock set up in the app | `widget/ClockPlacement.kt` |
+| Put-away clocks (removed from the home screen, kept) | `data/model/SavedClocks.kt`, `widget/ClockWidgetStore.kt` |
 | Building the widget's views | `widget/ClockRemoteViews.kt`, layouts `res/layout/widget_clock*.xml` |
 | Per-widget settings screen | `widget/ClockConfigActivity.kt`, `ClockConfigScreen.kt`, `ClockConfigViewModel.kt` |
 | Per-widget storage (DataStore) | `widget/ClockWidgetStore.kt` |
 | Settings model, presets, contrast | `data/model/ClockConfig.kt` |
 | Date window placement per widget size | `data/model/DateWindow.kt` |
+| Time in digits towards 6 o'clock, and sharing it with the sub-dial | `data/model/TimeWindow.kt` |
 | Day/night, time difference, refresh times | `data/model/DayNight.kt`, `widget/WidgetRefresh.kt` |
 | Fade to night colours, colour blending | `data/model/NightFade.kt` |
 | Digital sizing and patterns | `data/model/DigitalClock.kt` |

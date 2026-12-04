@@ -147,6 +147,9 @@ When a branch is protected against force push and upstream has moved on, `git re
 **A parameter present in a function signature but never forwarded at the call site**
 A function may accept a flag (`wcag: Boolean = false`) and correctly wire it through internally, yet if the call site omits it the flag silently takes its default for every caller. Function signature looks correct, internal logic looks correct — only the gap between them is wrong. This is especially common in theming chains, feature flags, and composable parameter cascades where defaults mask the omission. When adding a parameter to a shared function, grep all call sites and verify each one explicitly passes the new argument.
 
+**Primitive arrays don't have every collection function**
+`IntArray` (an `appWidgetIds` from the launcher) has `map`, `filter` and `forEach`, but not `mapNotNull`: `ids.mapNotNull { ... }` fails to compile, and Kotlin reports it as `Unresolved reference 'it'`, which points away from the cause. Call `asList()` first. The scratch Gradle project here compiles `data/model` only, so a slip like this in `widget/` shows up first in CI.
+
 ---
 
 ### Auth
@@ -169,6 +172,9 @@ Each of the dial, hour, minute and second drawables is drawn centred on the view
 
 **A widget update with the same layout id is re-applied, not re-inflated**
 When `updateAppWidget` gets RemoteViews with the layout id the host already shows, the host replays the actions onto the existing views. Anything an earlier update set and the new one does not touch stays. Turning a second hand off by simply not setting it leaves the old hand ticking. Either set every property on every update, or give mutually exclusive states different layout files so the host inflates fresh (`widget_clock` and `widget_clock_seconds`).
+
+**A TextClock with no timezone follows the phone's, trip included**
+For "the phone's time" in a widget, set the TextClock's zone to null (`setString(id, "setTimeZone", null)`) rather than the phone's zone at build time. With no zone it uses the default and listens for the phone's timezone changing, so it is right the moment the plane lands, with no rebuild. Set the null on every update all the same: the host re-applies actions to the existing view (above), which may still hold a zone from the clock's own-time setting.
 
 **An exported configure activity must check the widget id is yours**
 The APPWIDGET_CONFIGURE activity has to be exported so the launcher can start it, which means any app can start it with any id. Check `AppWidgetManager.getAppWidgetInfo(id)?.provider` is your provider before reading or writing anything, and call `setResult(RESULT_CANCELED)` first thing so backing out of first-time setup removes the half-placed widget.
@@ -199,3 +205,15 @@ One white vector per digit, tinted, swapped with `setImageViewResource` at the s
 
 **Round a widget panel's corners at runtime with its outline, not the drawable**
 A vector background stretched to a new aspect ratio stretches its corners into ellipses, and a shape drawable's corner radius is fixed in the XML. For a panel whose size is worked out per widget size (the digital face), use a plain rectangle drawable with `scaleType="fitXY"` and `android:clipToOutline="true"`, size the view with `setViewLayoutWidth`/`Height`, and set the radius with `setViewOutlinePreferredRadius` (API 31). Half the height gives a pill. Tint and image alpha work as on any ImageView.
+
+**A widget's default size comes from its type: register one type per size and place the one that fits**
+Android places a widget at its provider's `targetCellWidth` and `targetCellHeight`, and gives the app no way to resize a placed widget or remove one. To place clocks at different sizes, declare a provider per size (a subclass sharing all the code, with its own widget info) and ask for the right one with `requestPinAppWidget`. Keep the original provider's class name, or every placed widget is orphaned. Route every id lookup (`getAppWidgetIds`, "is this ours") through one helper that covers all the types; the app's own broadcasts can keep going to a single receiver, which looks after them all.
+
+**A phone's cells are taller than wide: make a widget wider, not taller**
+Android's reference grid, held upright, is about 73n - 16dp wide by 118m - 16dp tall for n by m cells. Anything sized to fit a box (a round dial, a line of digits, digits stacked two by two) is held back by the width, so a 2 x 3 widget shows nothing bigger than a 2 x 2. Run the candidate sizes through the app's own sizing code before choosing a default; the obvious "tall shape for a tall face" was wrong here. Then try them on a real phone: grids differ by phone and launcher, and a label row under the dial takes height, so on a large Samsung 3 x 3 suited the hands better than the reference grid's 3 x 2.
+
+**Set a pinned widget up before placing it, and save its settings from a receiver no other app can reach**
+A launcher doesn't open the configure activity for a widget placed with `requestPinAppWidget`; the callback `PendingIntent` is the app's cue, with `EXTRA_APPWIDGET_ID` filled in by the system (so it must be mutable, and explicit). Carry the settings in it to a receiver with `exported="false"`: an exported widget provider would let any app write a widget's settings. Put a `RemoteViews` of the finished widget in the extras under `EXTRA_APPWIDGET_PREVIEW` so the confirmation shows it. Keep the editor open behind the launcher's confirmation and close it when the receiver reports the placement, so backing out of the confirmation keeps what was set up.
+
+**When the app can place a widget again, keep a removed widget's settings instead of deleting them**
+`onDeleted` is the only notice a widget is gone, and a user who removes a clock until the next trip doesn't expect to set it up from scratch. Move its settings to a key of its own there (newest first, with the time), drop copies with the same settings so the list doesn't fill with twins, cap it, and let the user forget one explicitly, with a confirmation. Placing one again passes its key through the pin callback, so it leaves the list only once it is really back on the home screen.

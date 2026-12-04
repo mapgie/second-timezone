@@ -17,6 +17,23 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.8.0-beta.1] - 2026-12-04
+
+### Added
+- Add clock in the app now opens the clock's settings first, then places it at a size that suits its face: four cells across for Digital, LCD and LED, three for the others. The home screen's confirmation shows the clock as you set it up.
+- Wide timezone clock in the home screen's widget list: four cells across, starting on the Digital face.
+- Switching a placed clock to Digital, LCD or LED suggests dragging it wider when its digits would grow.
+- Removing a clock from the home screen keeps it in the app under Put away, settings and all. Tap it to place it again, or forget it to delete it.
+- Clocks with hands can show the time in digits towards 6 o'clock: the clock's own time, or your phone's, which follows you when you travel. Pick it under Time in digits. With Day and night on too, the digits sit above the sun and moon.
+- Until Alarms & reminders is on, an LCD or LED clock says "Tap to allow alarms" under it on the home screen, and tapping it opens the clock's settings at that question. Clocks already placed show it too.
+
+### Changed
+- New clocks are placed bigger: three cells square instead of two.
+
+### Fixed
+- The hands sweep over the date window instead of passing under it, on the home screen and in the app's previews.
+
+---
 ## [0.7.0-beta.1] - 2026-12-04
 
 ### Added

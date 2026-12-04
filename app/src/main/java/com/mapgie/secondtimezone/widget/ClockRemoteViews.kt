@@ -22,7 +22,9 @@ import com.mapgie.secondtimezone.data.model.DigitalArrangement
 import com.mapgie.secondtimezone.data.model.DigitalLayout
 import com.mapgie.secondtimezone.data.model.DigitalPatterns
 import com.mapgie.secondtimezone.data.model.SubDial
-import com.mapgie.secondtimezone.data.model.subDialFor
+import com.mapgie.secondtimezone.data.model.TimeWindow
+import com.mapgie.secondtimezone.data.model.sixOClockFor
+import com.mapgie.secondtimezone.data.model.timeWindowPatterns
 import com.mapgie.secondtimezone.data.model.FaceLabel
 import com.mapgie.secondtimezone.data.model.LabelFont
 import com.mapgie.secondtimezone.data.model.dialSizeFor
@@ -81,16 +83,17 @@ object ClockRemoteViews {
                 buildDigital(context, appWidgetId, config, layout, label, twelveHour, now, askingForRedraw = waiting)
             }
         }
-        val placed = config.hasDateWindow || config.labelOnFace || config.indicator != DayNightIndicator.NONE
-        if (!placed) return buildSized(context, appWidgetId, config, null, null, null, now)
+        val placed = config.hasDateWindow || config.labelOnFace || config.hasSubDial || config.hasTimeWindow
+        if (!placed) return buildSized(context, appWidgetId, config, null, null, null, null, now)
         return perSize(options) { s ->
             val dial = dialSizeFor(s.width, s.height, config.labelBelow, fontScale)
             val date = if (config.hasDateWindow) {
                 dateWindowFor(s.width, s.height, config.labelBelow, fontScale, config.showsWeekday)
             } else null
             val label = if (config.labelOnFace) faceLabelFor(dial) else null
-            val sub = if (config.indicator != DayNightIndicator.NONE) subDialFor(dial) else null
-            buildSized(context, appWidgetId, config, date, label, sub, now)
+            // The time in digits and the small dial, the digits above when both fit.
+            val six = sixOClockFor(config, dial)
+            buildSized(context, appWidgetId, config, date, label, six.subDial, six.timeWindow, now)
         }
     }
 
@@ -121,6 +124,7 @@ object ClockRemoteViews {
         date: DateWindow?,
         faceLabel: FaceLabel?,
         subDial: SubDial?,
+        timeWindow: TimeWindow?,
         now: Instant,
     ): RemoteViews {
         // A separate layout for the second hand: the launcher re-applies an update to the
@@ -146,6 +150,7 @@ object ClockRemoteViews {
 
         applyDateWindow(context, views, config, date, now)
         applySubDial(views, config, subDial, now)
+        applyTimeWindow(context, views, config, timeWindow)
         applyFaceLabel(views, config, faceLabel)
         applyCommon(context, views, appWidgetId, config)
         return views
@@ -232,6 +237,38 @@ object ClockRemoteViews {
             views.setImageViewResource(R.id.subdial_icon, look.icon)
             views.setColorStateList(R.id.subdial_icon, "setImageTintList", tint(look.foreground))
         }
+    }
+
+    /**
+     * The time in digits towards 6 o'clock, above the small dial when both show: this
+     * clock's time, or the phone's. TextClocks, so the launcher ticks them and the window
+     * needs no refresh.
+     */
+    private fun applyTimeWindow(context: Context, views: RemoteViews, config: ClockConfig, window: TimeWindow?) {
+        if (window == null) {
+            views.setViewVisibility(R.id.time_window, View.GONE)
+            return
+        }
+        views.setViewVisibility(R.id.time_window, View.VISIBLE)
+        val patterns = timeWindowPatterns(config.hourFormat)
+        for (id in intArrayOf(R.id.window_time, R.id.window_ampm)) {
+            // Null for the phone's time: a TextClock with no zone follows the phone's, and
+            // changes with it on a trip. Always set: the launcher may re-apply this to a
+            // view that still holds the clock's own zone.
+            views.setString(id, "setTimeZone", config.timeWindowZoneId)
+            views.setTextColor(id, config.markColor)
+        }
+        views.setCharSequence(R.id.window_time, "setFormat12Hour", patterns.time12)
+        views.setCharSequence(R.id.window_time, "setFormat24Hour", patterns.time24)
+        views.setCharSequence(R.id.window_ampm, "setFormat12Hour", patterns.ampm12)
+        views.setCharSequence(R.id.window_ampm, "setFormat24Hour", patterns.ampm24)
+        views.setTextViewTextSize(R.id.window_time, TypedValue.COMPLEX_UNIT_DIP, window.textDp)
+        views.setTextViewTextSize(R.id.window_ampm, TypedValue.COMPLEX_UNIT_DIP, window.ampmTextDp)
+        views.setColorStateList(R.id.time_window, "setBackgroundTintList", tint(config.markColor))
+        val side = px(context, window.sidePaddingDp)
+        views.setViewPadding(R.id.time_window, side, px(context, 1f), side, px(context, 1f))
+        // FrameLayout centres it, then a top margin moves it down by that much.
+        views.setViewLayoutMargin(R.id.time_window, RemoteViews.MARGIN_TOP, window.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
     }
 
     private fun buildDigital(

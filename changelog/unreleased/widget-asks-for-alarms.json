@@ -1,4 +1,0 @@
-{
-  "bump": "minor",
-  "added": ["Until Alarms & reminders is on, an LCD or LED clock says \"Tap to allow alarms\" under it on the home screen, and tapping it opens the clock's settings at that question. Clocks already placed show it too."]
-}

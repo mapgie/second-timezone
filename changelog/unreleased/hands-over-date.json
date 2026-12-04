@@ -1,4 +1,0 @@
-{
-  "bump": "patch",
-  "fixed": ["The hands sweep over the date window instead of passing under it, on the home screen and in the app's previews."]
-}
