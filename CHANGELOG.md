@@ -17,6 +17,19 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.7.0-beta.1] - 2026-12-04
+
+### Added
+- LCD and LED clocks now show their seven-segment digits on the home screen. The app redraws them at the start of each minute while the screen is on, which needs Alarms & reminders turned on; you're asked when you pick one of these faces.
+
+### Changed
+- LCD and LED clocks no longer show seconds: they change once a minute.
+- Without Alarms & reminders, LCD and LED clocks show the time in your phone's font, and the previews in the app say so.
+
+### Fixed
+- Picking a face no longer changes the clock's colours, and the face previews no longer all turn green or red after picking LCD or LED. The LCD and LED colours are still under Colours.
+
+---
 ## [0.6.0-beta.1] - 2026-12-03
 
 ### Changed
