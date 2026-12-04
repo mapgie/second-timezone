@@ -57,6 +57,7 @@ class ClockConfigActivity : ComponentActivity() {
                     viewModel = vm,
                     onCancel = { finish() },
                     onSave = { save(vm) },
+                    askRedrawOnOpen = intent?.getBooleanExtra(EXTRA_ASK_REDRAW, false) == true,
                 )
             }
         }
@@ -82,10 +83,17 @@ class ClockConfigActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Opens the settings for an existing widget. */
-        fun editIntent(context: Context, appWidgetId: Int): Intent =
+        /** Set by an LCD or LED widget waiting for leave to redraw: open at that question. */
+        private const val EXTRA_ASK_REDRAW = "com.mapgie.secondtimezone.extra.ASK_REDRAW"
+
+        /**
+         * Opens the settings for an existing widget; with [askRedraw], straight at the
+         * question about alarms (an LCD or LED clock the app may not redraw yet).
+         */
+        fun editIntent(context: Context, appWidgetId: Int, askRedraw: Boolean = false): Intent =
             Intent(context, ClockConfigActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                .putExtra(EXTRA_ASK_REDRAW, askRedraw)
                 // A distinct data URI per widget keeps each widget's tap intent separate.
                 .setData(Uri.parse("secondtimezone://widget/$appWidgetId"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

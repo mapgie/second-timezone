@@ -1,7 +1,8 @@
 {
   "bump": "minor",
   "added": [
-    "LCD and LED clocks now show their seven-segment digits on the home screen. The app redraws them at the start of each minute while the screen is on, which needs Alarms & reminders turned on; you're asked when you pick one of these faces."
+    "LCD and LED clocks now show their seven-segment digits on the home screen. The app redraws them at the start of each minute while the screen is on, which needs Alarms & reminders turned on; you're asked when you pick one of these faces.",
+    "Until Alarms & reminders is on, an LCD or LED clock says \"Tap to allow alarms\" under it, and tapping it opens the clock's settings at that question. Clocks placed before this update show it too."
   ],
   "changed": [
     "LCD and LED clocks no longer show seconds: they change once a minute.",

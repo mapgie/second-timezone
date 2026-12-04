@@ -15,7 +15,7 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 - **Weekday label** in the clock's own timezone, so you can see when it is already tomorrow there.
 - **A clock board in the app.** Open the app to see your clocks large and ticking, as they look on the home screen, with how far ahead or behind each one is.
 - **No battery cost, LCD and LED aside.** The widget hosts the platform `AnalogClock` (or `TextClock`s for the digital face), which the launcher ticks. The app's own alarm redraws a clock only when something on it changes with the hour (Sunday turning red, day turning to night, a step of the dusk fade, a daylight-saving change), without waking the phone.
-- **LCD and LED are redrawn by the app.** A widget can't use an app's fonts, so on the home screen their digits are pictures the app swaps at the start of each minute while the screen is on. That takes Android's "Alarms & reminders" permission, asked for when you pick one of them; without it they show the time in the phone's font. It is the app's only permission, and those two faces are the only ones that use it.
+- **LCD and LED are redrawn by the app.** A widget can't use an app's fonts, so on the home screen their digits are pictures the app swaps at the start of each minute while the screen is on. That takes Android's "Alarms & reminders" permission, asked for when you pick one of them; without it they show the time in the phone's font, with "Tap to allow alarms" under the clock. It is the app's only permission, and those two faces are the only ones that use it.
 
 Requires Android 12 (API 31) or later.
 

@@ -53,7 +53,8 @@ import java.util.Locale
  *
  * The exception is the LCD and LED faces: their digits are pictures, set here for the
  * minute being built and redrawn each minute ([MinuteRedraw]). Without leave to redraw,
- * they are built as the Digital face instead ([ClockConfig.withoutRedraw]).
+ * they are built as the Digital face instead, with "Tap to allow alarms" under the clock
+ * and a tap that opens the clock's settings at the question ([ClockConfig.askingForRedraw]).
  */
 object ClockRemoteViews {
 
@@ -69,15 +70,15 @@ object ClockRemoteViews {
     fun build(context: Context, appWidgetId: Int, stored: ClockConfig, options: Bundle?): RemoteViews {
         val fontScale = context.resources.configuration.fontScale
         val now = Instant.now()
-        val config = stored.shownAt(now).let {
-            if (it.redrawnEveryMinute && !MinuteRedraw.allowed(context)) it.withoutRedraw() else it
-        }
+        val shown = stored.shownAt(now)
+        val waiting = shown.redrawnEveryMinute && !MinuteRedraw.allowed(context)
+        val config = if (waiting) shown.askingForRedraw() else shown
         if (config.face.isDigital) {
             val twelveHour = config.hourFormat.isTwelveHour(DateFormat.is24HourFormat(context))
             return perSize(options) { s ->
                 val layout = digitalLayoutFor(config, s.width, s.height, fontScale, twelveHour)
                 val label = if (config.labelOnFace) faceLabelFor(layout) else null
-                buildDigital(context, appWidgetId, config, layout, label, twelveHour, now)
+                buildDigital(context, appWidgetId, config, layout, label, twelveHour, now, askingForRedraw = waiting)
             }
         }
         val placed = config.hasDateWindow || config.labelOnFace || config.indicator != DayNightIndicator.NONE
@@ -227,6 +228,7 @@ object ClockRemoteViews {
         faceLabel: FaceLabel?,
         twelveHour: Boolean,
         now: Instant,
+        askingForRedraw: Boolean,
     ): RemoteViews {
         // One layout per style: a widget cannot change a view's font.
         val views = RemoteViews(context.packageName, config.digits.layout)
@@ -270,7 +272,7 @@ object ClockRemoteViews {
         applyDigitalExtras(views, config, layout, patterns, twelveHour, now)
         applyFaceLabel(views, config, faceLabel)
         val panel = if (config.shape.background != null) R.drawable.digital_panel else null
-        applyCommon(context, views, appWidgetId, config, panel)
+        applyCommon(context, views, appWidgetId, config, panel, askingForRedraw)
         return views
     }
 
@@ -434,13 +436,18 @@ object ClockRemoteViews {
         views.setViewLayoutMargin(id, RemoteViews.MARGIN_BOTTOM, faceLabel.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
     }
 
-    /** Background, label pill, description and tap: the same on every face. */
+    /**
+     * Background, label pill, description and tap: the same on every face. While
+     * [askingForRedraw], the pill asks for leave to redraw instead of naming the clock, and
+     * a tap opens the settings at that question.
+     */
     private fun applyCommon(
         context: Context,
         views: RemoteViews,
         appWidgetId: Int,
         config: ClockConfig,
         background: Int? = config.shape.background,
+        askingForRedraw: Boolean = false,
     ) {
         if (background != null) {
             views.setViewVisibility(R.id.clock_bg, View.VISIBLE)
@@ -455,13 +462,13 @@ object ClockRemoteViews {
 
         val label = config.displayLabel
         views.setViewVisibility(R.id.label_row, if (config.labelBelow) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.label, label)
+        views.setTextViewText(R.id.label, if (askingForRedraw) context.getString(R.string.widget_redraw_prompt) else label)
         views.setString(R.id.weekday, "setTimeZone", config.zoneId)
         views.setTextColor(R.id.label, config.markColor)
         views.setTextColor(R.id.label_separator, config.markColor)
         views.setTextColor(R.id.weekday, config.markColor)
-        // Faces that show the weekday themselves leave it out of the pill.
-        val pillWeekday = if (config.showsWeekday) View.GONE else View.VISIBLE
+        // Faces that show the weekday themselves leave it out of the pill, and so does the prompt.
+        val pillWeekday = if (config.showsWeekday || askingForRedraw) View.GONE else View.VISIBLE
         views.setViewVisibility(R.id.label_separator, pillWeekday)
         views.setViewVisibility(R.id.weekday, pillWeekday)
         // The label sits in a pill the colour of the dial, so it stays readable on any
@@ -470,11 +477,12 @@ object ClockRemoteViews {
         views.setColorStateList(R.id.label_row, "setBackgroundTintList", tint(pill))
 
         val place = if (label == cityName(config.zoneId)) label else "$label, ${cityName(config.zoneId)}"
+        val description = context.getString(R.string.widget_content_description, place)
         views.setContentDescription(
             R.id.widget_root,
-            context.getString(R.string.widget_content_description, place),
+            if (askingForRedraw) "$description. ${context.getString(R.string.widget_redraw_prompt_description)}" else description,
         )
-        views.setOnClickPendingIntent(R.id.widget_root, editIntent(context, appWidgetId))
+        views.setOnClickPendingIntent(R.id.widget_root, editIntent(context, appWidgetId, askingForRedraw))
     }
 
     /** Shown for a widget whose config is missing (placed but never configured). */
@@ -483,11 +491,16 @@ object ClockRemoteViews {
             setOnClickPendingIntent(R.id.widget_root, editIntent(context, appWidgetId))
         }
 
-    private fun editIntent(context: Context, appWidgetId: Int): PendingIntent =
+    /**
+     * The tap: the clock's settings, at the question about alarms when [askRedraw]. One
+     * PendingIntent per widget; FLAG_UPDATE_CURRENT replaces its extras on each build, so
+     * the question goes once leave is given.
+     */
+    private fun editIntent(context: Context, appWidgetId: Int, askRedraw: Boolean = false): PendingIntent =
         PendingIntent.getActivity(
             context,
             appWidgetId,
-            ClockConfigActivity.editIntent(context, appWidgetId),
+            ClockConfigActivity.editIntent(context, appWidgetId, askRedraw),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
