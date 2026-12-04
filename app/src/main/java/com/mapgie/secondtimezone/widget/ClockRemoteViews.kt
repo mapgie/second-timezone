@@ -256,7 +256,7 @@ object ClockRemoteViews {
             // changes with it on a trip. Always set: the launcher may re-apply this to a
             // view that still holds the clock's own zone.
             views.setString(id, "setTimeZone", config.timeWindowZoneId)
-            views.setTextColor(id, config.markColor)
+            views.setTextColor(id, config.miniText)
         }
         views.setCharSequence(R.id.window_time, "setFormat12Hour", patterns.time12)
         views.setCharSequence(R.id.window_time, "setFormat24Hour", patterns.time24)
@@ -264,9 +264,11 @@ object ClockRemoteViews {
         views.setCharSequence(R.id.window_ampm, "setFormat24Hour", patterns.ampm24)
         views.setTextViewTextSize(R.id.window_time, TypedValue.COMPLEX_UNIT_DIP, window.textDp)
         views.setTextViewTextSize(R.id.window_ampm, TypedValue.COMPLEX_UNIT_DIP, window.ampmTextDp)
-        views.setColorStateList(R.id.time_window, "setBackgroundTintList", tint(config.markColor))
+        // The fill is clear unless chosen; set either way, as the host re-applies updates.
+        views.setColorStateList(R.id.time_window, "setBackgroundTintList", tint(config.miniFillColor ?: Color.TRANSPARENT))
+        views.setColorStateList(R.id.time_window_frame, "setBackgroundTintList", tint(config.miniRim))
         val side = px(context, window.sidePaddingDp)
-        views.setViewPadding(R.id.time_window, side, px(context, 1f), side, px(context, 1f))
+        views.setViewPadding(R.id.time_window_frame, side, px(context, 1f), side, px(context, 1f))
         // FrameLayout centres it, then a top margin moves it down by that much.
         views.setViewLayoutMargin(R.id.time_window, RemoteViews.MARGIN_TOP, window.offsetDp, TypedValue.COMPLEX_UNIT_DIP)
     }

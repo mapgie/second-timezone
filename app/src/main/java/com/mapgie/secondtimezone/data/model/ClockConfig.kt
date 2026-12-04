@@ -36,6 +36,14 @@ data class ClockConfig(
     /** The time in digits towards 6 o'clock on a face with hands, above the small dial if both. */
     val timeInDigits: TimeInDigits = TimeInDigits.NONE,
     /**
+     * The mini clock's own colours ([TimeInDigits]); null follows the clock: no fill, so
+     * the face shows through, and text and rim in the markings' colour. Set, they stay the
+     * same by day and night.
+     */
+    val miniFillColor: Int? = null,
+    val miniTextColor: Int? = null,
+    val miniRimColor: Int? = null,
+    /**
      * The Digital face's font, one of [DigitalStyle.fonts]. Kept while another face is
      * chosen, so going back to Digital brings it back. What a face draws is [digits].
      */
@@ -74,6 +82,12 @@ data class ClockConfig(
     val hasTimeWindow: Boolean get() = !face.isDigital && timeInDigits != TimeInDigits.NONE
 
     /** The timezone the time window shows, or null for the phone's own, which follows it on a trip. */
+    /** The mini clock's text: its own colour, or the markings'. */
+    val miniText: Int get() = miniTextColor ?: markColor
+
+    /** The mini clock's rim: its own colour, or the markings'. */
+    val miniRim: Int get() = miniRimColor ?: markColor
+
     val timeWindowZoneId: String? get() = if (timeInDigits == TimeInDigits.PHONE) null else zoneId
 
     /** The weekday shows on the face or in the date line (red on Sundays). */
@@ -201,6 +215,9 @@ data class ClockConfig(
         "date" to date.id,
         "indicator" to indicator.id,
         "timeInDigits" to timeInDigits.id,
+        "miniFillColor" to miniFillColor?.toString().orEmpty(),
+        "miniTextColor" to miniTextColor?.toString().orEmpty(),
+        "miniRimColor" to miniRimColor?.toString().orEmpty(),
         "digitalStyle" to digitalStyle.id,
         "fadeToNight" to fadeToNight.toString(),
         "nightFaceColor" to nightFaceColor.toString(),
@@ -278,6 +295,9 @@ data class ClockConfig(
                 indicator   = if (storedIndicator == LEGACY_TWO_TONE) DayNightIndicator.SUN_MOON
                               else DayNightIndicator.fromId(storedIndicator) ?: d.indicator,
                 timeInDigits = TimeInDigits.fromId(map["timeInDigits"]) ?: d.timeInDigits,
+                miniFillColor = map["miniFillColor"]?.toIntOrNull(),
+                miniTextColor = map["miniTextColor"]?.toIntOrNull(),
+                miniRimColor = map["miniRimColor"]?.toIntOrNull(),
                 digitalStyle = storedStyle?.takeIf { it.isFont } ?: d.digitalStyle,
                 fadeToNight = map["fadeToNight"]?.toBooleanStrictOrNull() ?: (storedIndicator == LEGACY_TWO_TONE),
                 nightFaceColor   = map["nightFaceColor"]?.toIntOrNull() ?: d.nightFaceColor,
@@ -440,17 +460,18 @@ enum class DateDisplay(val id: String, val label: String) {
 }
 
 /**
- * The time in digits towards 6 o'clock on a face with hands ([TimeWindow]): a live
- * TextClock, which the launcher ticks. Labels follow the "Time in digits" heading.
+ * The mini clock: the time in digits towards 6 o'clock on a face with hands ([TimeWindow]),
+ * a live TextClock, which the launcher ticks. Labels follow the "Add mini digital clock"
+ * heading.
  */
 enum class TimeInDigits(val id: String, val label: String) {
     NONE("none", "Off"),
 
     /** This clock's own time, as the hands show it. */
-    CLOCK("clock", "This clock's"),
+    CLOCK("clock", "This clock's time"),
 
     /** The phone's time, whichever timezone it is in. */
-    PHONE("phone", "Phone's");
+    PHONE("phone", "Phone's time");
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }

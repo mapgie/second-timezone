@@ -399,12 +399,13 @@ private fun TimeWindowPreview(config: ClockConfig, window: TimeWindow) {
     Row(
         modifier = Modifier
             .offset(y = window.offsetDp.dp)
-            .border(1.dp, Color(config.markColor), RoundedCornerShape(2.dp))
+            .background(config.miniFillColor?.let { Color(it) } ?: Color.Transparent, RoundedCornerShape(2.dp))
+            .border(1.dp, Color(config.miniRim), RoundedCornerShape(2.dp))
             .padding(horizontal = window.sidePaddingDp.dp, vertical = 1.dp),
     ) {
         Text(
             text = time,
-            color = Color(config.markColor),
+            color = Color(config.miniText),
             fontSize = size(window.textDp),
             fontWeight = FontWeight.Medium,
             modifier = Modifier.alignByBaseline(),
@@ -412,7 +413,7 @@ private fun TimeWindowPreview(config: ClockConfig, window: TimeWindow) {
         if (ampm.isNotEmpty()) {
             Text(
                 text = ampm,
-                color = Color(config.markColor),
+                color = Color(config.miniText),
                 fontSize = size(window.ampmTextDp),
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.alignByBaseline(),
