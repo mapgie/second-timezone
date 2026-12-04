@@ -17,6 +17,17 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.10.0-beta.1] - 2026-12-04
+
+### Added
+- The mini digital clock towards 6 o'clock can have its own background, text and rim colours, set where you add it.
+- The rim round the dial can have its own colour, or keep the markings' colour.
+
+### Changed
+- "Time in digits" is now "Add mini digital clock".
+- Rows of choices that scroll sideways show part of the next choice and fade at the edge, so it is clear there are more.
+
+---
 ## [0.9.0-beta.1] - 2026-12-04
 
 ### Added
