@@ -17,6 +17,12 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.10.1-beta.1] - 2026-12-04
+
+### Fixed
+- Leaving a clock's settings with unsaved changes, by back or the close button, asks whether to save, discard or keep editing, instead of dropping them.
+
+---
 ## [0.10.0-beta.1] - 2026-12-04
 
 ### Added

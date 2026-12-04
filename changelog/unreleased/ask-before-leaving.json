@@ -1,4 +1,0 @@
-{
-  "bump": "patch",
-  "fixed": ["Leaving a clock's settings with unsaved changes, by back or the close button, asks whether to save, discard or keep editing, instead of dropping them."]
-}
