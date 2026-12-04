@@ -58,6 +58,7 @@ private val licenseGroups = listOf(
             Library("AndroidX Core KTX", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Lifecycle Runtime KTX", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Lifecycle ViewModel Compose", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
+            Library("AndroidX Lifecycle Runtime Compose", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Activity Compose", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Compose BOM", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),
             Library("AndroidX Compose UI", "The Android Open Source Project", "https://www.apache.org/licenses/LICENSE-2.0"),

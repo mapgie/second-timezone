@@ -67,8 +67,9 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 ## Architecture Notes
 
 - **What the app is:** a home screen widget showing an analogue clock in a chosen timezone. Each placed widget has its own settings. See README "How it works" for a file map.
-- **The clock is the platform `AnalogClock` in RemoteViews** (API 31+, hence `minSdk = 31`). The launcher ticks it, and the digital face's TextClocks; the app declares no permissions. The one alarm is `WidgetRefresh`: inexact and non-waking, it redraws clocks when something changes with the hour (Sunday red, day/night, a daylight-saving change in the time difference). Never replace it with a self-drawn bitmap (LESSONS "App widgets").
-- **Faces** are generated white vectors (`tools/generate_clock_faces.py`), coloured with tint lists, each with a `_date` dial that clears 3 o'clock. The digital layouts, one per style, are generated too (`tools/generate_widget_layouts.py`), as are the LCD and LED seven-segment fonts (`tools/generate_segment_fonts.py`, needs fontTools). Edit the scripts, not their output.
+- **The clock is the platform `AnalogClock` in RemoteViews** (API 31+, hence `minSdk = 31`). The launcher ticks it, and the digital face's TextClocks. `WidgetRefresh`'s alarm is inexact and non-waking: it redraws clocks when something changes with the hour (Sunday red, day/night, a daylight-saving change in the time difference). Never replace the launcher-ticked clock with app drawing (LESSONS "App widgets"), with one exception: the LCD and LED faces.
+- **LCD and LED are drawn by the app.** A widget can't use the app's fonts, so their digits are pictures swapped once a minute by an exact, non-waking alarm (`MinuteRedraw`), which needs `SCHEDULE_EXACT_ALARM`. Without it they are built as Digital in the phone's font (`ClockConfig.withoutRedraw`), and the previews show that too (`redrawAllowed`). Keep the exception to those two faces.
+- **Faces** are generated white vectors (`tools/generate_clock_faces.py`), coloured with tint lists, each with a `_date` dial that clears 3 o'clock. The digital layouts, one per style, are generated too (`tools/generate_widget_layouts.py`), as are the LCD and LED seven-segment digits, a font for the previews and a picture per digit for the widget (`tools/generate_segment_fonts.py`, needs fontTools). Edit the scripts, not their output.
 - **Settings per widget** live in DataStore (`widget/ClockWidgetStore.kt`), one encoded `ClockConfig` per appWidgetId. Decoding is tolerant: missing fields take defaults, an unknown timezone means "not set up".
 - **Pure state, tested.** Config encoding, presets, contrast, timezone search and wording, and the clocks-list ordering live in `data/model` with JVM tests named for behaviours. Keep logic there, not in composables or RemoteViews code.
 - **Settings screen:** follow `docs/SETTINGS_PATTERN.md`.
@@ -76,7 +77,7 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - **Data layer:** DataStore for preferences and widget settings; Room only for saved custom app themes. Always add a migration for schema changes, never use `fallbackToDestructiveMigration`.
 - **Theme:** the template's 19 palettes plus custom picker (`ui/theme/`), applied in every activity through `AppThemeHost`.
 - **Privacy defaults:** cloud backup and device transfer are disabled in the manifest.
-- **Permissions:** none. Only declare one a feature uses, and document why in the manifest.
+- **Permissions:** `SCHEDULE_EXACT_ALARM`, for the LCD and LED faces only, asked for when one is picked. No others. Only declare one a feature uses, and document why in the manifest.
 - **No build here.** The web/remote container has no Android SDK; CI is the check. `python3 check_changelog_fragment.py` and the shared a11y check run locally. The pure `data/model` tests can be run with a throwaway Kotlin JVM Gradle project pointed at `data/model` and its tests.
 
 ## Key Rules
@@ -85,6 +86,7 @@ Promote to release     → 1.4.2-beta.1 → 1.4.2           (versionCode +1)
 - All colour-coded states must also communicate via shape or label (not colour alone) — the Blue & Orange theme exists for red-green colour blindness (~9% of users)
 - Minimum tap target: 44x44dp
 - Never use `fallbackToDestructiveMigration` in the Room database config
+- A library added to `gradle/libs.versions.toml` is also listed in `ui/screens/licenses/LicensesScreen.kt` in the same PR (CI's licence sync check fails otherwise)
 - **Never use en dashes (–) or em dashes (—) in user-facing text.** They read as robotic. Use a period, colon, or reword the sentence instead. Hyphens in genuine compound words ("in-app", "4-digit", "built-in") are fine.
 - Never hardcode colours in `TextStyle` / typography — let `MaterialTheme` propagate `LocalContentColor`
 

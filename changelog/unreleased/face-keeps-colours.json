@@ -1,0 +1,6 @@
+{
+  "bump": "patch",
+  "fixed": [
+    "Picking a face no longer changes the clock's colours, and the face previews no longer all turn green or red after picking LCD or LED. The LCD and LED colours are still under Colours."
+  ]
+}

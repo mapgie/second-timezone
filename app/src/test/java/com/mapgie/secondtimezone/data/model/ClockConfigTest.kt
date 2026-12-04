@@ -163,30 +163,6 @@ class ClockConfigTest {
     }
 
     @Test
-    fun `picking the LCD or LED face brings its colours, keeping the background's opacity`() {
-        val paper = tokyo.withPalette(ClockPalette.PAPER).let { it.copy(faceColor = withOpacity(it.faceColor, 70)) }
-        val lcd = paper.withFace(ClockFace.LCD)
-        assertEquals(ClockFace.LCD, lcd.face)
-        assertEquals(ClockPalette.LCD, lcd.matchingPalette)
-        assertEquals(70, opacityPercent(lcd.faceColor))
-        assertEquals(ClockPalette.LED, paper.withFace(ClockFace.LED).matchingPalette)
-    }
-
-    @Test
-    fun `picking the LCD face keeps colours picked by hand`() {
-        val mine = tokyo.withPalette(ClockPalette.PAPER).copy(handColor = 0xFF00FF00.toInt())
-        assertEquals(mine.copy(face = ClockFace.LCD), mine.withFace(ClockFace.LCD))
-    }
-
-    @Test
-    fun `picking any other face keeps the colours`() {
-        val ocean = tokyo.withPalette(ClockPalette.OCEAN)
-        ClockFace.entries.filter { it.colours == null }.forEach { face ->
-            assertEquals(ocean.copy(face = face), ocean.withFace(face))
-        }
-    }
-
-    @Test
     fun `a hand-picked colour no longer matches any preset`() {
         assertNull(tokyo.withPalette(ClockPalette.OCEAN).copy(handColor = 0xFF00FF00.toInt()).matchingPalette)
     }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -131,6 +132,9 @@ fun ClockConfigScreen(
     // Which colours of a fading clock are being edited, and shown in the preview. Until
     // picked, the ones in use there now.
     var editingNight by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // LCD and LED need the app to redraw them each minute, which needs the user's leave.
+    val redrawAllowed = rememberRedrawAllowed()
+    var askingRedraw by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     BackHandler(enabled = pickingZone) { pickingZone = false }
@@ -144,6 +148,16 @@ fun ClockConfigScreen(
     val night = current.fadeToNight && (editingNight ?: !isDaytime(current.zoneId, Instant.now()))
     val previewDaylight = if (current.fadeToNight) (if (night) 0f else 1f) else null
     val city = cityName(current.zoneId)
+
+    if (askingRedraw) {
+        RedrawDialog(
+            onAllow = {
+                askingRedraw = false
+                openRedrawSettings(context)
+            },
+            onDismiss = { askingRedraw = false },
+        )
+    }
 
     if (pickingZone) {
         ZonePicker(
@@ -224,7 +238,14 @@ fun ClockConfigScreen(
             }
 
             SectionHeader("Face")
-            FacePicker(current, onPick = { face -> viewModel.update { it.withFace(face) } })
+            FacePicker(current, onPick = { face ->
+                viewModel.update { it.copy(face = face) }
+                // Ask straight away: without leave the home screen can't show these digits.
+                if (current.copy(face = face).redrawnEveryMinute && !redrawAllowed) askingRedraw = true
+            })
+            if (current.redrawnEveryMinute) {
+                RedrawNotice(allowed = redrawAllowed, onAllow = { openRedrawSettings(context) })
+            }
 
             if (current.face == ClockFace.DIGITAL) {
                 SectionHeader("Font")
@@ -383,8 +404,8 @@ fun ClockConfigScreen(
             }
             if (current.fadeToNight) FadeHint(current)
 
-            // Stacked digits have no room for seconds.
-            if (!(current.face.isDigital && current.digits.stacked)) {
+            // Stacked digits have no room for seconds; LCD and LED change once a minute.
+            if (current.canShowSeconds) {
                 SectionHeader(if (current.face.isDigital) "Seconds" else "Second hand")
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     SwitchRow(
@@ -432,6 +453,7 @@ fun ClockConfigScreen(
                             config = current,
                             daylight = previewDaylight,
                             modifier = Modifier.width(besideWidth),
+                            redrawAllowed = redrawAllowed,
                         )
                     }
                     VerticalDivider()
@@ -452,6 +474,7 @@ fun ClockConfigScreen(
                             .align(Alignment.CenterHorizontally)
                             .padding(vertical = 12.dp)
                             .width(aboveWidth),
+                        redrawAllowed = redrawAllowed,
                     )
                     // A line under the preview once the settings scroll beneath it.
                     HorizontalDivider(
@@ -631,7 +654,7 @@ private fun ZonePicker(
 @Composable
 private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
     // Rows of three keep each preview big enough to tell the faces apart. Each shows the
-    // clock as picking it would make it, so LCD and LED come in their own colours.
+    // clock in its own colours: picking a face changes the face, nothing else.
     ClockFace.entries.chunked(3).forEach { row -> Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -657,7 +680,7 @@ private fun FacePicker(config: ClockConfig, onPick: (ClockFace) -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ClockPreview(
-                    config = config.withFace(face),
+                    config = config.copy(face = face),
                     showLabelRow = false,
                     modifier = Modifier.size(64.dp),
                 )
@@ -736,6 +759,59 @@ private fun OpacitySlider(percent: Int, onChange: (Int) -> Unit) {
             steps = 19,
             modifier = Modifier.semantics { stateDescription = "$percent percent" },
         )
+    }
+}
+
+/**
+ * Asked as soon as LCD or LED is picked without leave to redraw: what it costs, and the way
+ * to Android's Alarms & reminders page.
+ */
+@Composable
+private fun RedrawDialog(onAllow: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Redraw every minute?") },
+        text = {
+            Text(
+                "Your home screen can't draw LCD and LED digits by itself, so the app redraws " +
+                    "them at the start of each minute while the screen is on. That uses a little " +
+                    "more battery than the other faces, and needs Alarms & reminders turned on " +
+                    "for this app.\n\nWithout it, this clock shows the time in your phone's font.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onAllow) { Text("Open settings") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
+    )
+}
+
+/** Under the faces while LCD or LED is picked: the battery cost, or what is still missing. */
+@Composable
+private fun RedrawNotice(allowed: Boolean, onAllow: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (allowed) {
+                        "The app redraws this face at the start of each minute while the screen " +
+                            "is on, which uses a little more battery than the other faces. No seconds."
+                    } else {
+                        "Needs Alarms & reminders to show these digits. Until it's on, your home " +
+                            "screen shows the time in your phone's font, as in the preview."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (!allowed) {
+                    TextButton(onClick = onAllow) { Text("Turn on") }
+                }
+            }
+        }
     }
 }
 

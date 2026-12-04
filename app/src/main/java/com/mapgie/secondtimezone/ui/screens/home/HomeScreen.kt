@@ -72,6 +72,7 @@ import com.mapgie.secondtimezone.ui.screens.settings.ChangelogDialog
 import com.mapgie.secondtimezone.ui.screens.settings.parseChangelog
 import com.mapgie.secondtimezone.widget.ClockConfigActivity
 import com.mapgie.secondtimezone.widget.ClockWidgetProvider
+import com.mapgie.secondtimezone.widget.rememberRedrawAllowed
 import java.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -196,6 +197,8 @@ private fun BoardClock(config: ClockConfig, onClick: () -> Unit) {
         ClockPreview(
             config = config,
             modifier = Modifier.widthIn(max = BOARD_MAX_CLOCK_DP.dp).fillMaxWidth(),
+            // As the home screen shows it: LCD and LED in the phone's font until allowed.
+            redrawAllowed = rememberRedrawAllowed(),
         )
         Spacer(Modifier.height(6.dp))
         Text(

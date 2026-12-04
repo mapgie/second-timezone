@@ -1,5 +1,9 @@
 package com.mapgie.secondtimezone.data.model
 
+import java.time.Instant
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+
 /**
  * TextClock patterns for the digital face. TextClock shows [time12] when the phone uses
  * 12-hour time and [time24] when it uses 24-hour time, so forcing a format means giving
@@ -270,3 +274,38 @@ fun ghostColor(timeColor: Int, alpha: Float): Int {
     val a = Math.round(((timeColor ushr 24) and 0xFF) * alpha)
     return (a shl 24) or (timeColor and 0x00FFFFFF)
 }
+
+/**
+ * The digits an LCD or LED clock lights at [time], one per place: hours then minutes, as
+ * TextClock's "h:mm" and "HH:mm" would write them. Null leaves a place dark: a 12-hour
+ * clock's first place before 10 o'clock.
+ */
+fun segmentDigits(time: LocalTime, twelveHour: Boolean): List<Int?> {
+    val hour = if (twelveHour) (time.hour % 12).let { if (it == 0) 12 else it } else time.hour
+    val tens = hour / 10
+    return listOf(
+        if (twelveHour && tens == 0) null else tens,
+        hour % 10,
+        time.minute / 10,
+        time.minute % 10,
+    )
+}
+
+/**
+ * The unlit segments behind each place, as [segmentGhost] writes them: an 8, or a 1 for a
+ * 12-hour clock's first place.
+ */
+fun segmentGhostDigits(twelveHour: Boolean): List<Int> = listOf(if (twelveHour) 1 else 8, 8, 8, 8)
+
+/** The time an LCD or LED clock shows, for a screen reader: "9:41" or "21:41". */
+fun segmentTimeText(time: LocalTime, twelveHour: Boolean): String {
+    val (tens, ones, m1, m2) = segmentDigits(time, twelveHour)
+    return "${tens ?: ""}$ones:$m1$m2"
+}
+
+/**
+ * When the LCD and LED clocks are next redrawn: the start of the next minute. Every
+ * timezone in use is a whole number of minutes from UTC, so this is the next minute
+ * everywhere.
+ */
+fun nextMinute(now: Instant): Instant = now.truncatedTo(ChronoUnit.MINUTES).plusSeconds(60)
