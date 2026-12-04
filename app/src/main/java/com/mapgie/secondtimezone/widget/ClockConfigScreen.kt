@@ -387,7 +387,7 @@ fun ClockConfigScreen(
 
             // A digital face is digits already: this is for faces with hands.
             if (!current.face.isDigital) {
-                SectionHeader("Time in digits")
+                SectionHeader("Add mini digital clock")
                 ChipRow(
                     options = TimeInDigits.entries,
                     selected = current.timeInDigits,
@@ -402,6 +402,9 @@ fun ClockConfigScreen(
                 if (whose != null) {
                     val where = if (current.hasSubDial) "above the day and night dial" else "towards 6 o'clock"
                     Hint("$whose in digits, $where. The hands sweep over it.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
+                if (current.hasTimeWindow) {
+                    MiniClockColours(current, onChange = { change -> viewModel.update(change) })
                 }
             }
 
@@ -1064,6 +1067,76 @@ private fun ColorSlots(config: ClockConfig, onChange: (ColorSlot, Int) -> Unit) 
             onDismiss = { editing = null },
             onConfirm = { argb ->
                 onChange(slot, argb or 0xFF000000.toInt())
+                editing = null
+            },
+        )
+    }
+}
+
+/**
+ * The mini clock's background, text and rim, each its own colour or the clock's: no fill,
+ * and the markings' colour. A set colour can go back to the clock's.
+ */
+@Composable
+private fun MiniClockColours(config: ClockConfig, onChange: ((ClockConfig) -> ClockConfig) -> Unit) {
+    class Slot(
+        val label: String,
+        val own: Int?,
+        /** What it shows when it follows the clock; null for no fill. */
+        val clock: Int?,
+        val set: (ClockConfig, Int?) -> ClockConfig,
+    )
+    val slots = listOf(
+        Slot("Background", config.miniFillColor, null) { c, v -> c.copy(miniFillColor = v) },
+        Slot("Text", config.miniTextColor, config.markColor) { c, v -> c.copy(miniTextColor = v) },
+        Slot("Rim", config.miniRimColor, config.markColor) { c, v -> c.copy(miniRimColor = v) },
+    )
+    var editing by remember { mutableStateOf<Slot?>(null) }
+
+    slots.forEach { slot ->
+        val shown = slot.own ?: slot.clock
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { role = Role.Button }
+                .clickable { editing = slot }
+                .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(slot.label, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (slot.own == null) "Same as clock" else "#%06X".format(slot.own and 0xFFFFFF),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (slot.own != null) {
+                TextButton(onClick = { onChange { slot.set(it, null) } }) { Text("Reset") }
+            }
+            Box(
+                Modifier
+                    .padding(start = 8.dp, end = 8.dp)
+                    .size(32.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    .padding(2.dp)
+                    .background(if (shown != null) Color(shown or 0xFF000000.toInt()) else Color.Transparent, CircleShape)
+                    .semantics {
+                        contentDescription = "Mini clock ${slot.label.lowercase()} colour" +
+                            if (slot.own == null) ", same as clock" else ""
+                    },
+            )
+        }
+    }
+
+    editing?.let { slot ->
+        ColorPickerDialog(
+            label = "Mini clock ${slot.label.lowercase()}",
+            currentArgb = (slot.own ?: slot.clock ?: config.faceColor) or 0xFF000000.toInt(),
+            onDismiss = { editing = null },
+            onConfirm = { argb ->
+                onChange { slot.set(it, argb or 0xFF000000.toInt()) }
                 editing = null
             },
         )

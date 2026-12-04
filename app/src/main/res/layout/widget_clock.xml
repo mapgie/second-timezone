@@ -180,19 +180,28 @@
              phone's. It takes the sub-dial's place. ClockRemoteViews sets its timezone and
              format, sizes it and moves it down from the centre per widget size
              (TimeWindow.kt). Under the AnalogClock, like the date window, so the hands
-             sweep over it. The launcher ticks it. -->
-        <LinearLayout
+             sweep over it. The launcher ticks it. Two layers, each tinted on its own: the
+             fill behind (clear unless the mini clock has a background colour), and the
+             frame with its rim around the digits. -->
+        <FrameLayout
             android:id="@+id/time_window"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:background="@drawable/clock_window_fill"
+            android:backgroundTint="@android:color/transparent"
+            android:importantForAccessibility="no"
+            android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/time_window_frame"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:background="@drawable/clock_date_window"
             android:gravity="center"
-            android:importantForAccessibility="no"
             android:orientation="horizontal"
             android:paddingTop="1dp"
-            android:paddingBottom="1dp"
-            android:visibility="gone">
+            android:paddingBottom="1dp">
 
             <TextClock
                 android:id="@+id/window_time"
@@ -216,6 +225,7 @@
                 android:textColor="@color/clock_preview_marks"
                 android:textSize="7sp" />
         </LinearLayout>
+        </FrameLayout>
 
         <!-- The date window, when the clock shows a date: the day of the month, and with
              "Day and date" the weekday before it, both in the clock's timezone.
