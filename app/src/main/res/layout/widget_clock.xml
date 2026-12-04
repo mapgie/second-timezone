@@ -164,20 +164,11 @@
                 android:visibility="gone" />
         </FrameLayout>
 
-        <AnalogClock
-            android:id="@+id/clock"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:dial="@drawable/clock_dial_classic"
-            android:dialTint="@color/clock_preview_marks"
-            android:hand_hour="@drawable/clock_hour_classic"
-            android:hand_hourTint="@color/clock_preview_hands"
-            android:hand_minute="@drawable/clock_minute_classic"
-            android:hand_minuteTint="@color/clock_preview_hands" />
         <!-- The date window, when the clock shows a date: the day of the month, and with
              "Day and date" the weekday before it, both in the clock's timezone.
-             ClockRemoteViews shows it and places it on the 3 o'clock radius per size. -->
+             ClockRemoteViews shows it and places it on the 3 o'clock radius per size.
+             It sits under the AnalogClock, so the hands sweep over it as on a watch;
+             the dated dial leaves the spot clear, so it shows through. -->
         <LinearLayout
             android:id="@+id/date_window"
             android:layout_width="wrap_content"
@@ -216,6 +207,18 @@
                 android:textColor="@color/clock_preview_marks"
                 android:textSize="10sp" />
         </LinearLayout>
+
+        <AnalogClock
+            android:id="@+id/clock"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:dial="@drawable/clock_dial_classic"
+            android:dialTint="@color/clock_preview_marks"
+            android:hand_hour="@drawable/clock_hour_classic"
+            android:hand_hourTint="@color/clock_preview_hands"
+            android:hand_minute="@drawable/clock_minute_classic"
+            android:hand_minuteTint="@color/clock_preview_hands" />
     </FrameLayout>
 
     <LinearLayout

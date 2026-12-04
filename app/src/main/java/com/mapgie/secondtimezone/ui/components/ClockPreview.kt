@@ -155,6 +155,12 @@ private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Bo
                 dateWindowFor(area, area, showLabel = false, fontScale = 1f, withWeekday = config.showsWeekday)
                     ?.let { DateWindowPreview(config, it) }
             }
+            // The hands come last, so they sweep over the date window, as on the widget.
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { context -> AnalogClock(context) },
+                update = { clock -> updateClock(clock, config) },
+            )
         }
 
         if (showLabelRow && config.labelBelow) {
@@ -184,13 +190,13 @@ private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Bo
     }
 }
 
-// Children of the preview frame, bottom to top, as in widget_clock.xml.
+// Children of the preview frame, bottom to top, as in widget_clock.xml. The date window
+// and the AnalogClock follow it as views of their own, in that order.
 private const val BG = 0
 private const val FACE_LABEL = 1
 private const val SUB_BG = 2
 private const val SUB_ICON = 3
 private const val SUB_TEXT = 4
-private const val CLOCK = 5
 
 private fun previewFrame(context: Context) = FrameLayout(context).apply {
     val centred = { FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER) }
@@ -217,7 +223,6 @@ private fun previewFrame(context: Context) = FrameLayout(context).apply {
         },
         centred(),
     )
-    addView(AnalogClock(context), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 }
 
 private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float) {
@@ -228,7 +233,6 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
     val subBg = frame.getChildAt(SUB_BG) as ImageView
     val subIcon = frame.getChildAt(SUB_ICON) as ImageView
     val subText = frame.getChildAt(SUB_TEXT) as TextView
-    val clock = frame.getChildAt(CLOCK) as AnalogClock
     val face = config.face.drawables
 
     // The digital face draws its own panel (DigitalPreview), fitted around the time.
@@ -294,7 +298,11 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
         subIcon.visibility = View.GONE
         subText.visibility = View.GONE
     }
+}
 
+private fun updateClock(clock: AnalogClock, config: ClockConfig) {
+    val ctx = clock.context
+    val face = config.face.drawables
     if (face == null) {
         clock.visibility = View.GONE
         return
