@@ -3,14 +3,16 @@ package com.mapgie.secondtimezone.widget
 import android.app.AlarmManager
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.mapgie.secondtimezone.SecondTimezoneApplication
+import com.mapgie.secondtimezone.data.model.WidgetShape
 import kotlinx.coroutines.launch
 
 /**
  * The clock widget. All it does is hand each widget its views; the launcher keeps time.
+ * It is also the standard widget type: [WideClockWidgetProvider] is the same code placed
+ * at another size (WidgetTypes.kt). The app's own broadcasts come here and cover both.
  * Updates happen on placement, on reconfigure, on resize, when the system asks
  * (updatePeriodMillis is 0, so that is after boot and app updates), and when the phone's
  * 12/24-hour setting, timezone or language changes (the digital face is sized and worded
@@ -21,7 +23,7 @@ import kotlinx.coroutines.launch
  * each minute ([MinuteRedraw]), and all clocks are rebuilt when the user allows exact
  * alarms, so those two switch from the phone's font to their digits.
  */
-class ClockWidgetProvider : AppWidgetProvider() {
+open class ClockWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -110,15 +112,15 @@ class ClockWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(id, views)
         }
 
-        /** Ids of every clock widget this app currently has on any home screen. */
-        fun placedIds(context: Context): IntArray =
-            AppWidgetManager.getInstance(context)
-                .getAppWidgetIds(ComponentName(context, ClockWidgetProvider::class.java))
+        /** Ids of every clock widget this app currently has on any home screen, of either type. */
+        fun placedIds(context: Context): IntArray {
+            val manager = AppWidgetManager.getInstance(context)
+            return WidgetShape.entries
+                .flatMap { manager.getAppWidgetIds(it.component(context)).asList() }
+                .toIntArray()
+        }
 
         /** True when [appWidgetId] is one of this app's clock widgets. */
-        fun isOurs(context: Context, appWidgetId: Int): Boolean {
-            val info = AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId) ?: return false
-            return info.provider == ComponentName(context, ClockWidgetProvider::class.java)
-        }
+        fun isOurs(context: Context, appWidgetId: Int): Boolean = shapeOf(context, appWidgetId) != null
     }
 }

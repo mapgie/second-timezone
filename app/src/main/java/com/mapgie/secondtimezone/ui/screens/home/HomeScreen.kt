@@ -1,10 +1,6 @@
 package com.mapgie.secondtimezone.ui.screens.home
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.widthIn
@@ -71,7 +67,6 @@ import com.mapgie.secondtimezone.ui.components.ClockPreview
 import com.mapgie.secondtimezone.ui.screens.settings.ChangelogDialog
 import com.mapgie.secondtimezone.ui.screens.settings.parseChangelog
 import com.mapgie.secondtimezone.widget.ClockConfigActivity
-import com.mapgie.secondtimezone.widget.ClockWidgetProvider
 import com.mapgie.secondtimezone.widget.rememberRedrawAllowed
 import java.time.Instant
 
@@ -100,7 +95,8 @@ fun HomeScreen() {
         floatingActionButton = {
             if (canPin) {
                 ExtendedFloatingActionButton(
-                    onClick = { requestPinClock(context) },
+                    // Set the clock up first: it is then placed at a size that suits its face.
+                    onClick = { context.startActivity(ClockConfigActivity.newClockIntent(context)) },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                     text = { Text("Add clock") },
                 )
@@ -268,21 +264,4 @@ private fun VersionLink(onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-/**
- * Asks the launcher to place a clock. Once it is placed, the system fills the widget id
- * into the callback intent, which opens its settings. If the launcher ignores the callback
- * the widget shows "Tap to choose a timezone" instead.
- */
-private fun requestPinClock(context: Context) {
-    val manager = AppWidgetManager.getInstance(context)
-    val callback = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, ClockConfigActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        // Mutable so the system can add EXTRA_APPWIDGET_ID. The intent is explicit.
-        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-    manager.requestPinAppWidget(ComponentName(context, ClockWidgetProvider::class.java), null, callback)
 }

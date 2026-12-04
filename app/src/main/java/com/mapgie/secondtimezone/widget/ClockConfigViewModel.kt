@@ -1,9 +1,11 @@
 package com.mapgie.secondtimezone.widget
 
+import android.appwidget.AppWidgetManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mapgie.secondtimezone.data.model.ClockConfig
+import com.mapgie.secondtimezone.data.model.WidgetShape
 import com.mapgie.secondtimezone.data.model.ZoneChoice
 import com.mapgie.secondtimezone.data.model.deviceZone
 import com.mapgie.secondtimezone.data.model.isPlaceZone
@@ -17,10 +19,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 
-/** Holds the draft config for one widget while the settings screen is open. */
+/**
+ * Holds the draft config for one widget while the settings screen is open. A clock set up
+ * in the app before it is placed has no widget id yet ([AppWidgetManager.INVALID_APPWIDGET_ID]).
+ * A new clock starts on a face that suits its [shape].
+ */
 class ClockConfigViewModel(
     private val store: ClockWidgetStore,
     private val appWidgetId: Int,
+    private val shape: WidgetShape,
 ) : ViewModel() {
 
     private val _config = MutableStateFlow<ClockConfig?>(null)
@@ -35,9 +42,9 @@ class ClockConfigViewModel(
 
     init {
         viewModelScope.launch {
-            val stored = store.get(appWidgetId)
+            val stored = if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) null else store.get(appWidgetId)
             _isNew.value = stored == null
-            _config.value = stored ?: ClockConfig(zoneId = defaultZoneId())
+            _config.value = stored ?: ClockConfig(zoneId = defaultZoneId(), face = shape.defaultFace)
         }
         viewModelScope.launch {
             _zones.value = withContext(Dispatchers.Default) { zoneCatalog(Instant.now()) }
@@ -61,10 +68,11 @@ class ClockConfigViewModel(
     class Factory(
         private val store: ClockWidgetStore,
         private val appWidgetId: Int,
+        private val shape: WidgetShape,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             @Suppress("UNCHECKED_CAST")
-            return ClockConfigViewModel(store, appWidgetId) as T
+            return ClockConfigViewModel(store, appWidgetId, shape) as T
         }
     }
 }
