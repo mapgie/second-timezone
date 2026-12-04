@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +63,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -311,7 +321,13 @@ fun ClockConfigScreen(
                     look = { current.copy(rim = it) },
                     onPick = { rim -> viewModel.update { it.copy(rim = rim) } },
                 )
-                if (current.rim != DialRim.NONE) Hint("In the markings' colour.")
+                if (current.rim != DialRim.NONE) {
+                    OwnColourRows(
+                        current,
+                        listOf(OwnColour("Rim colour", "Rim", current.rimColor, current.markColor) { c, v -> c.copy(rimColor = v) }),
+                        onChange = { change -> viewModel.update(change) },
+                    )
+                }
             }
 
             if (current.face == ClockFace.DIGITAL) {
@@ -611,10 +627,12 @@ private fun <T> ChipRow(
     onPick: (T) -> Unit,
     typeface: ((T) -> Typeface)? = null,
 ) {
+    val scroll = rememberScrollState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .fadingEdges(back = scroll.canScrollBackward, forward = scroll.canScrollForward)
+            .horizontalScroll(scroll)
             .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -816,15 +834,22 @@ private fun <T> LookPicker(
     look: (T) -> ClockConfig,
     onPick: (T) -> Unit,
 ) {
+    // Three and a half cards across, so the half card at the edge says there are more.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val card = ((maxWidth - LOOK_EDGE * 2) / 3.5f).coerceIn(84.dp, 120.dp)
+    val preview = (card - 16.dp).coerceAtMost(80.dp)
+    val state = rememberLazyListState()
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        state = state,
+        modifier = Modifier.fadingEdges(back = state.canScrollBackward, forward = state.canScrollForward),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = LOOK_EDGE),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(options) { option ->
             val isSelected = option == selected
             Column(
                 modifier = Modifier
-                    .width(96.dp)
+                    .width(card)
                     .border(
                         BorderStroke(
                             if (isSelected) 2.dp else 1.dp,
@@ -840,7 +865,7 @@ private fun <T> LookPicker(
                 ClockPreview(
                     config = look(option),
                     showLabelRow = false,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(preview),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                     if (isSelected) {
@@ -856,7 +881,41 @@ private fun <T> LookPicker(
             }
         }
     }
+    }
 }
+
+/** Space before the first card and after the last. */
+private val LOOK_EDGE = 12.dp
+
+/**
+ * Fades a sideways-scrolling row out at an edge while there is more beyond it, so it is
+ * plain the row scrolls. [back] and [forward] follow the reading direction.
+ */
+private fun Modifier.fadingEdges(back: Boolean, forward: Boolean, width: Dp = 32.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = width.toPx().coerceAtMost(size.width / 2)
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val fadeLeft = if (rtl) forward else back
+        val fadeRight = if (rtl) back else forward
+        // DstIn keeps the row where the mask is opaque: clear at the very edge.
+        if (fadeLeft) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w),
+                size = Size(w, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (fadeRight) {
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width),
+                topLeft = Offset(size.width - w, 0f),
+                size = Size(w, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 @Composable
 private fun PalettePicker(selected: ClockPalette?, onPick: (ClockPalette) -> Unit) {
@@ -1074,24 +1133,22 @@ private fun ColorSlots(config: ClockConfig, onChange: (ColorSlot, Int) -> Unit) 
 }
 
 /**
- * The mini clock's background, text and rim, each its own colour or the clock's: no fill,
- * and the markings' colour. A set colour can go back to the clock's.
+ * A colour a part of the clock can have of its own, or take from the clock: [clock] is what
+ * it shows then, null for nothing (a clear fill).
  */
+private class OwnColour(
+    val label: String,
+    /** The name on its own, for the picker and screen readers: "Mini clock text". */
+    val fullName: String,
+    val own: Int?,
+    val clock: Int?,
+    val set: (ClockConfig, Int?) -> ClockConfig,
+)
+
+/** One row per [slots], each its own colour or "Same as clock", with a way back to it. */
 @Composable
-private fun MiniClockColours(config: ClockConfig, onChange: ((ClockConfig) -> ClockConfig) -> Unit) {
-    class Slot(
-        val label: String,
-        val own: Int?,
-        /** What it shows when it follows the clock; null for no fill. */
-        val clock: Int?,
-        val set: (ClockConfig, Int?) -> ClockConfig,
-    )
-    val slots = listOf(
-        Slot("Background", config.miniFillColor, null) { c, v -> c.copy(miniFillColor = v) },
-        Slot("Text", config.miniTextColor, config.markColor) { c, v -> c.copy(miniTextColor = v) },
-        Slot("Rim", config.miniRimColor, config.markColor) { c, v -> c.copy(miniRimColor = v) },
-    )
-    var editing by remember { mutableStateOf<Slot?>(null) }
+private fun OwnColourRows(config: ClockConfig, slots: List<OwnColour>, onChange: ((ClockConfig) -> ClockConfig) -> Unit) {
+    var editing by remember { mutableStateOf<OwnColour?>(null) }
 
     slots.forEach { slot ->
         val shown = slot.own ?: slot.clock
@@ -1123,8 +1180,7 @@ private fun MiniClockColours(config: ClockConfig, onChange: ((ClockConfig) -> Cl
                     .padding(2.dp)
                     .background(if (shown != null) Color(shown or 0xFF000000.toInt()) else Color.Transparent, CircleShape)
                     .semantics {
-                        contentDescription = "Mini clock ${slot.label.lowercase()} colour" +
-                            if (slot.own == null) ", same as clock" else ""
+                        contentDescription = "${slot.fullName} colour" + if (slot.own == null) ", same as clock" else ""
                     },
             )
         }
@@ -1132,7 +1188,7 @@ private fun MiniClockColours(config: ClockConfig, onChange: ((ClockConfig) -> Cl
 
     editing?.let { slot ->
         ColorPickerDialog(
-            label = "Mini clock ${slot.label.lowercase()}",
+            label = slot.fullName,
             currentArgb = (slot.own ?: slot.clock ?: config.faceColor) or 0xFF000000.toInt(),
             onDismiss = { editing = null },
             onConfirm = { argb ->
@@ -1142,6 +1198,19 @@ private fun MiniClockColours(config: ClockConfig, onChange: ((ClockConfig) -> Cl
         )
     }
 }
+
+/** The mini clock's background, text and rim: by default no fill, and the markings' colour. */
+@Composable
+private fun MiniClockColours(config: ClockConfig, onChange: ((ClockConfig) -> ClockConfig) -> Unit) =
+    OwnColourRows(
+        config,
+        listOf(
+            OwnColour("Background", "Mini clock background", config.miniFillColor, null) { c, v -> c.copy(miniFillColor = v) },
+            OwnColour("Text", "Mini clock text", config.miniTextColor, config.markColor) { c, v -> c.copy(miniTextColor = v) },
+            OwnColour("Rim", "Mini clock rim", config.miniRimColor, config.markColor) { c, v -> c.copy(miniRimColor = v) },
+        ),
+        onChange,
+    )
 
 private fun ColorSlot.valueIn(config: ClockConfig): Int = when (this) {
     ColorSlot.FACE -> config.faceColor

@@ -4,13 +4,14 @@
     "Build your own analogue face: choose the markings, the hands and a rim separately.",
     "New markings: none, fives, railway, all the hour numerals, minute numerals and pilot. The chronograph's track has longer lines every five seconds.",
     "New hands: sword, skeleton, paddle and squiggle, plus pointers and orbiting dots in place of hands.",
-    "A rim round the dial: a thin line or a band, in the markings' colour.",
+    "A rim round the dial: a thin line or a band, in the markings' colour or one of its own.",
     "Ready-made looks to start from: Pilot, Wall clock, Station, Pop and Orbit, beside the original five.",
     "The mini digital clock towards 6 o'clock can have its own background, text and rim colours, set where you add it."
   ],
   "changed": [
     "The rounded square background is now a squircle, and the markings follow its edge.",
     "Minimal, Classic, Bold, Numerals and Chronograph are presets of the analogue face. Clocks already on the home screen keep their look.",
-    "\"Time in digits\" is now \"Add mini digital clock\"."
+    "\"Time in digits\" is now \"Add mini digital clock\".",
+    "Rows of choices that scroll sideways show part of the next choice and fade at the edge, so it is clear there are more."
   ]
 }
