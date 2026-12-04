@@ -260,7 +260,7 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
     if (rimShape != null) {
         rim.visibility = View.VISIBLE
         rim.setImageResource(rimShape)
-        rim.imageTintList = ColorStateList.valueOf(config.markColor)
+        rim.imageTintList = ColorStateList.valueOf(config.rimShown)
     } else {
         rim.visibility = View.GONE
     }

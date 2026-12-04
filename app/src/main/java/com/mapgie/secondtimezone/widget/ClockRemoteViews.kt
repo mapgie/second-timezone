@@ -157,7 +157,7 @@ object ClockRemoteViews {
     }
 
     /**
-     * The ring round the edge, under the hands, coloured like the markings. Set either way:
+     * The ring round the edge, under the hands, in its own colour or the markings'. Set either way:
      * the host re-applies an update onto the views it has, so a rim turned off would linger.
      */
     private fun applyRim(views: RemoteViews, config: ClockConfig, rim: Int?) {
@@ -167,7 +167,7 @@ object ClockRemoteViews {
         }
         views.setViewVisibility(R.id.clock_rim, View.VISIBLE)
         views.setImageViewResource(R.id.clock_rim, rim)
-        views.setColorStateList(R.id.clock_rim, "setImageTintList", tint(config.markColor))
+        views.setColorStateList(R.id.clock_rim, "setImageTintList", tint(config.rimShown))
     }
 
     private fun applyDateWindow(context: Context, views: RemoteViews, config: ClockConfig, date: DateWindow?, now: Instant) {

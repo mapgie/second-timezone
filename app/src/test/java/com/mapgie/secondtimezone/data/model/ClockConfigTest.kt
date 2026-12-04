@@ -20,6 +20,7 @@ class ClockConfigTest {
             marks = DialMarks.MINUTE_NUMERALS,
             hands = HandStyle.ORBIT,
             rim = DialRim.BAND,
+            rimColor = 0xFFC0C0C0.toInt(),
             timeInDigits = TimeInDigits.PHONE,
             miniFillColor = 0xFF102030.toInt(),
             miniTextColor = 0xFFFFFFFF.toInt(),
@@ -405,5 +406,13 @@ class ClockConfigTest {
         val c = tokyo.copy(miniRimColor = 0xFF00FF00.toInt()).copy(miniRimColor = null)
         assertEquals(c, ClockConfig.decode(c.encode()))
         assertNull(ClockConfig.decode(c.encode())!!.miniRimColor)
+    }
+
+    @Test
+    fun `the rim takes the markings' colour until given its own`() {
+        val c = tokyo.copy(markColor = 0xFF112233.toInt(), rim = DialRim.BAND)
+        assertEquals(c.markColor, c.rimShown)
+        assertEquals(0xFFC0C0C0.toInt(), c.copy(rimColor = 0xFFC0C0C0.toInt()).rimShown)
+        assertNull(ClockConfig.decode("zone=UTC\nrim=band")!!.rimColor)
     }
 }

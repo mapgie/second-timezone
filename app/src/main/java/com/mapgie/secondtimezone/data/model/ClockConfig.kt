@@ -21,6 +21,8 @@ data class ClockConfig(
     val marks: DialMarks = DialMarks.MINUTES,
     val hands: HandStyle = HandStyle.TAPERED,
     val rim: DialRim = DialRim.NONE,
+    /** The rim's own colour; null follows the markings. Set, it stays by day and night. */
+    val rimColor: Int? = null,
     val shape: DialShape = DialShape.CIRCLE,
     val faceColor: Int = ClockPalette.PAPER.face,
     val markColor: Int = ClockPalette.PAPER.marks,
@@ -82,6 +84,9 @@ data class ClockConfig(
     val hasTimeWindow: Boolean get() = !face.isDigital && timeInDigits != TimeInDigits.NONE
 
     /** The timezone the time window shows, or null for the phone's own, which follows it on a trip. */
+    /** The rim's colour: its own, or the markings'. */
+    val rimShown: Int get() = rimColor ?: markColor
+
     /** The mini clock's text: its own colour, or the markings'. */
     val miniText: Int get() = miniTextColor ?: markColor
 
@@ -205,6 +210,7 @@ data class ClockConfig(
         "marks" to marks.id,
         "hands" to hands.id,
         "rim" to rim.id,
+        "rimColor" to rimColor?.toString().orEmpty(),
         "shape" to shape.id,
         "faceColor" to faceColor.toString(),
         "markColor" to markColor.toString(),
@@ -284,6 +290,7 @@ data class ClockConfig(
                 marks       = DialMarks.fromId(map["marks"]) ?: legacyStyle?.marks ?: d.marks,
                 hands       = HandStyle.fromId(map["hands"]) ?: legacyStyle?.hands ?: d.hands,
                 rim         = DialRim.fromId(map["rim"]) ?: legacyStyle?.rim ?: d.rim,
+                rimColor    = map["rimColor"]?.toIntOrNull(),
                 shape       = DialShape.fromId(map["shape"]) ?: d.shape,
                 faceColor   = map["faceColor"]?.toIntOrNull() ?: d.faceColor,
                 markColor   = map["markColor"]?.toIntOrNull() ?: d.markColor,
