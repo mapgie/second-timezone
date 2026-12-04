@@ -76,12 +76,13 @@ open class ClockWidgetProvider : AppWidgetProvider() {
         onUpdate(context, manager, intArrayOf(appWidgetId))
     }
 
+    /** Removed from the home screen: the clock is put away in the app, to be placed again later. */
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val pending = goAsync()
         val app = context.applicationContext as SecondTimezoneApplication
         app.appScope.launch {
             try {
-                app.clockWidgetStore.remove(appWidgetIds)
+                app.clockWidgetStore.putAwayWidgets(appWidgetIds)
                 WidgetRefresh.schedule(context, app.clockWidgetStore)
             } finally {
                 pending.finish()

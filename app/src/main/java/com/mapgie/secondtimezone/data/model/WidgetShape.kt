@@ -8,8 +8,8 @@ package com.mapgie.secondtimezone.data.model
  * and the app places the one that suits the face.
  *
  * A phone's cells are taller than they are wide (about 73 by 118dp on Android's reference
- * grid), so every face is held back by the widget's width: a third row or a tall shape
- * shows nothing bigger. Width is what the shapes differ in.
+ * grid), so a row of digits is held back by the widget's width: two cells wide shows the
+ * same digits however tall. Width is what the shapes differ in.
  */
 enum class WidgetShape(
     /** Mirrors targetCellWidth and targetCellHeight in the shape's widget info. */
@@ -18,8 +18,8 @@ enum class WidgetShape(
     /** The face a clock of this shape starts on when placed from the launcher's list. */
     val defaultFace: ClockFace,
 ) {
-    /** Hands and Stacked: three cells by two, about square on a phone. */
-    STANDARD(3, 2, ClockFace.CLASSIC),
+    /** Hands and Stacked: three cells square, room for the dial and the label under it. */
+    STANDARD(3, 3, ClockFace.CLASSIC),
 
     /** Digital, LCD and LED: the full width of a four-column grid, for a row of digits. */
     WIDE(4, 2, ClockFace.DIGITAL);

@@ -63,6 +63,14 @@ import com.mapgie.secondtimezone.BuildConfig
 import com.mapgie.secondtimezone.SecondTimezoneApplication
 import com.mapgie.secondtimezone.data.model.PlacedClock
 import com.mapgie.secondtimezone.data.model.deviceZone
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
+import com.mapgie.secondtimezone.data.model.SavedClock
+import com.mapgie.secondtimezone.data.model.putAwayCaption
 import com.mapgie.secondtimezone.ui.components.ClockPreview
 import com.mapgie.secondtimezone.ui.screens.settings.ChangelogDialog
 import com.mapgie.secondtimezone.ui.screens.settings.parseChangelog
@@ -77,6 +85,9 @@ fun HomeScreen() {
     val app = context.applicationContext as SecondTimezoneApplication
     val vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory(app, app.clockWidgetStore))
     val clocks by vm.clocks.collectAsState()
+    val saved by vm.saved.collectAsState()
+    // The put-away clock whose settings the user is about to delete, by key.
+    var forgetting by rememberSaveable { mutableStateOf<String?>(null) }
     var showChangelog by rememberSaveable { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -110,18 +121,33 @@ fun HomeScreen() {
                 contentAlignment = Alignment.Center,
             ) { CircularProgressIndicator() }
 
-            list.isEmpty() -> EmptyState(
+            list.isEmpty() && saved.isEmpty() -> EmptyState(
                 canPin = canPin,
                 modifier = Modifier.padding(innerPadding),
             )
 
             else -> ClockBoard(
                 clocks = list,
+                saved = saved,
                 onEdit = { id -> context.startActivity(ClockConfigActivity.editIntent(context, id)) },
+                onPlaceSaved = { key -> context.startActivity(ClockConfigActivity.newClockIntent(context, key)) },
+                onForget = { key -> forgetting = key },
                 onVersion = { showChangelog = true },
                 modifier = Modifier.padding(innerPadding),
             )
         }
+    }
+
+    val forgettingClock = saved.firstOrNull { it.key == forgetting }
+    if (forgettingClock != null) {
+        ForgetDialog(
+            label = forgettingClock.config.displayLabel,
+            onForget = {
+                vm.forget(forgettingClock.key)
+                forgetting = null
+            },
+            onKeep = { forgetting = null },
+        )
     }
 
     if (showChangelog) {
@@ -137,12 +163,16 @@ fun HomeScreen() {
 /**
  * The clocks, large and live, as they look on the home screen: one or two fill the
  * width, more sit in a grid ([boardColumns]). Widgets that were never set up follow as
- * full-width rows. Tapping a clock opens its settings.
+ * full-width rows. Tapping a clock opens its settings. Clocks removed from the home
+ * screen are listed after them, put away, to be placed again.
  */
 @Composable
 private fun ClockBoard(
     clocks: List<PlacedClock>,
+    saved: List<SavedClock>,
     onEdit: (Int) -> Unit,
+    onPlaceSaved: (String) -> Unit,
+    onForget: (String) -> Unit,
     onVersion: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -163,6 +193,18 @@ private fun ClockBoard(
             }
             items(unset, key = { it.appWidgetId }, span = { GridItemSpan(maxLineSpan) }) { clock ->
                 UnsetClockRow(onClick = { onEdit(clock.appWidgetId) })
+            }
+            if (saved.isNotEmpty()) {
+                item(key = "put-away", span = { GridItemSpan(maxLineSpan) }) {
+                    PutAwayHeader(first = clocks.isEmpty())
+                }
+                items(saved, key = { it.key }, span = { GridItemSpan(maxLineSpan) }) { clock ->
+                    PutAwayRow(
+                        config = clock.config,
+                        onPlace = { onPlaceSaved(clock.key) },
+                        onForget = { onForget(clock.key) },
+                    )
+                }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 VersionLink(onClick = onVersion)
@@ -229,6 +271,77 @@ private fun UnsetClockRow(onClick: () -> Unit) {
             Icon(Icons.Filled.ChevronRight, contentDescription = null)
         }
     }
+}
+
+@Composable
+private fun PutAwayHeader(first: Boolean) {
+    Column(Modifier.padding(top = if (first) 0.dp else 8.dp)) {
+        Text(
+            "Put away",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            "Clocks you removed from your home screen, kept with their settings. Tap one to place it again.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PutAwayRow(config: ClockConfig, onPlace: () -> Unit, onForget: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { role = Role.Button }
+            .clickable(onClickLabel = "Place on home screen", onClick = onPlace),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ClockPreview(
+                config = config,
+                modifier = Modifier.size(56.dp),
+                showLabelRow = false,
+                redrawAllowed = rememberRedrawAllowed(),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    config.displayLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    putAwayCaption(config, deviceZone(), Instant.now()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onForget) {
+                Icon(Icons.Filled.Delete, contentDescription = "Forget ${config.displayLabel}")
+            }
+        }
+    }
+}
+
+/** Deleting a put-away clock loses its settings, so ask first. */
+@Composable
+private fun ForgetDialog(label: String, onForget: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text("Forget $label?") },
+        text = { Text("Its settings are deleted. To use it again you would set it up from the start.") },
+        confirmButton = {
+            TextButton(onClick = onForget) {
+                Text("Forget", color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onKeep) { Text("Keep") } },
+    )
 }
 
 @Composable

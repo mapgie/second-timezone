@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 object ClockPlacement {
     private const val EXTRA_CONFIG = "com.mapgie.secondtimezone.extra.CONFIG"
     private const val EXTRA_TOKEN = "com.mapgie.secondtimezone.extra.PLACEMENT"
+    private const val EXTRA_SAVED_KEY = "com.mapgie.secondtimezone.extra.SAVED_KEY"
 
     private val _placed = MutableStateFlow<String?>(null)
 
@@ -37,10 +38,11 @@ object ClockPlacement {
     val placed: StateFlow<String?> = _placed.asStateFlow()
 
     /**
-     * Asks the launcher to place [config], tagged [token]. False when the launcher can't
+     * Asks the launcher to place [config], tagged [token]. A clock that was put away
+     * ([savedKey]) leaves the put-away list once placed. False when the launcher can't
      * place widgets for apps; the user then adds one from the launcher's widget list.
      */
-    fun request(context: Context, config: ClockConfig, token: String): Boolean {
+    fun request(context: Context, config: ClockConfig, token: String, savedKey: String? = null): Boolean {
         val manager = AppWidgetManager.getInstance(context)
         if (!manager.isRequestPinAppWidgetSupported) return false
         val shape = config.face.shape
@@ -49,7 +51,8 @@ object ClockPlacement {
             0,
             Intent(context, ClockPlacedReceiver::class.java)
                 .putExtra(EXTRA_CONFIG, config.encode())
-                .putExtra(EXTRA_TOKEN, token),
+                .putExtra(EXTRA_TOKEN, token)
+                .putExtra(EXTRA_SAVED_KEY, savedKey),
             // Mutable so the system can add EXTRA_APPWIDGET_ID. The intent is explicit, to a
             // receiver no other app can reach.
             PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -73,6 +76,8 @@ object ClockPlacement {
 
     internal fun token(intent: Intent): String? = intent.getStringExtra(EXTRA_TOKEN)
 
+    internal fun savedKey(intent: Intent): String? = intent.getStringExtra(EXTRA_SAVED_KEY)
+
     internal fun markPlaced(token: String?) {
         _placed.value = token
     }
@@ -91,6 +96,7 @@ class ClockPlacedReceiver : BroadcastReceiver() {
         app.appScope.launch {
             try {
                 app.clockWidgetStore.put(id, config)
+                ClockPlacement.savedKey(intent)?.let { app.clockWidgetStore.forget(it) }
                 ClockWidgetProvider.render(context, AppWidgetManager.getInstance(context), app.clockWidgetStore, id)
                 WidgetRefresh.schedule(context, app.clockWidgetStore)
                 ClockPlacement.markPlaced(ClockPlacement.token(intent))

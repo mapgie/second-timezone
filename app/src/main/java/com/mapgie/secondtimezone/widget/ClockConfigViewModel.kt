@@ -21,13 +21,14 @@ import java.time.Instant
 
 /**
  * Holds the draft config for one widget while the settings screen is open. A clock set up
- * in the app before it is placed has no widget id yet ([AppWidgetManager.INVALID_APPWIDGET_ID]).
- * A new clock starts on a face that suits its [shape].
+ * in the app before it is placed has no widget id yet ([AppWidgetManager.INVALID_APPWIDGET_ID]);
+ * it starts from a put-away clock ([savedKey]) or, new, on a face that suits its [shape].
  */
 class ClockConfigViewModel(
     private val store: ClockWidgetStore,
     private val appWidgetId: Int,
     private val shape: WidgetShape,
+    private val savedKey: String? = null,
 ) : ViewModel() {
 
     private val _config = MutableStateFlow<ClockConfig?>(null)
@@ -42,7 +43,11 @@ class ClockConfigViewModel(
 
     init {
         viewModelScope.launch {
-            val stored = if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) null else store.get(appWidgetId)
+            val stored = when {
+                appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID -> store.get(appWidgetId)
+                savedKey != null -> store.getSaved(savedKey)
+                else -> null
+            }
             _isNew.value = stored == null
             _config.value = stored ?: ClockConfig(zoneId = defaultZoneId(), face = shape.defaultFace)
         }
@@ -69,10 +74,11 @@ class ClockConfigViewModel(
         private val store: ClockWidgetStore,
         private val appWidgetId: Int,
         private val shape: WidgetShape,
+        private val savedKey: String? = null,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             @Suppress("UNCHECKED_CAST")
-            return ClockConfigViewModel(store, appWidgetId, shape) as T
+            return ClockConfigViewModel(store, appWidgetId, shape, savedKey) as T
         }
     }
 }

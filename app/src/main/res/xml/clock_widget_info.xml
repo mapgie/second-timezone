@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The standard clock: hands and Stacked (WidgetShape.STANDARD). Placed three cells by
-    two, about square on a phone, whose cells are taller than wide. minWidth and minHeight
-    give the same size to launchers that ignore the target cells. The wide clock is
+    The standard clock: hands and Stacked (WidgetShape.STANDARD). Placed three cells
+    square, with room for the dial and the label under it. minWidth and minHeight give
+    the same size to launchers that ignore the target cells. The wide clock is
     clock_widget_wide_info.xml.
 
     updatePeriodMillis is 0: the launcher's AnalogClock keeps time by itself, so the
@@ -14,13 +14,13 @@
     android:description="@string/widget_description"
     android:initialLayout="@layout/widget_clock"
     android:minWidth="180dp"
-    android:minHeight="110dp"
+    android:minHeight="180dp"
     android:minResizeWidth="70dp"
     android:minResizeHeight="70dp"
     android:previewLayout="@layout/widget_clock"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
-    android:targetCellHeight="2"
+    android:targetCellHeight="3"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
     android:widgetFeatures="reconfigurable" />

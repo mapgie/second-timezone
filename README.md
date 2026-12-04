@@ -4,7 +4,8 @@ An Android home screen widget: an analogue or digital clock for any timezone, wi
 
 - **Any timezone.** Search by city, region or offset (`+5:30`, `utc-3`). Each place shows its UTC offset and how far ahead or behind it is.
 - **One clock, one setup.** Every widget you place has its own timezone, label, face, background and colours. Tap a clock to change it.
-- **Set up first, placed to fit.** Add clock in the app opens the clock's settings before it goes on the home screen, then places it at a size that suits the face: four cells across for Digital, LCD and LED, three cells by two for the others. The home screen's widget list has both, Timezone clock and Wide timezone clock. Android won't let an app resize a placed widget, so a clock switched to a digital face says to drag it wider.
+- **Put away, not lost.** Removing a clock from the home screen keeps it in the app under Put away, settings and all, ready to place again for the next trip. Forget it there to delete it.
+- **Set up first, placed to fit.** Add clock in the app opens the clock's settings before it goes on the home screen, then places it at a size that suits the face: four cells across for Digital, LCD and LED, three cells square for the others. The home screen's widget list has both, Timezone clock and Wide timezone clock. Android won't let an app resize a placed widget, so a clock switched to a digital face says to drag it wider.
 - **Nine faces:** Minimal, Classic, Bold, Numerals and Chronograph with hands; Digital, Stacked (hours over minutes), and seven-segment LCD and LED with digits. Circle, rounded square or no background, with adjustable opacity.
 - **Date on any face:** off, date, or day and date (Sunday in red), in a window at 3 o'clock or under the digits.
 - **Day or night there, at a glance:** a sun or moon, or the time difference from your phone ("+5"), in a small dial towards 6 o'clock or beside the date.
@@ -27,6 +28,7 @@ Requires Android 12 (API 31) or later.
 | Widget provider | `widget/ClockWidgetProvider.kt` |
 | Widget types and their sizes | `widget/WidgetTypes.kt`, `data/model/WidgetShape.kt`, `res/xml/clock_widget*_info.xml` |
 | Placing a clock set up in the app | `widget/ClockPlacement.kt` |
+| Put-away clocks (removed from the home screen, kept) | `data/model/SavedClocks.kt`, `widget/ClockWidgetStore.kt` |
 | Building the widget's views | `widget/ClockRemoteViews.kt`, layouts `res/layout/widget_clock*.xml` |
 | Per-widget settings screen | `widget/ClockConfigActivity.kt`, `ClockConfigScreen.kt`, `ClockConfigViewModel.kt` |
 | Per-widget storage (DataStore) | `widget/ClockWidgetStore.kt` |

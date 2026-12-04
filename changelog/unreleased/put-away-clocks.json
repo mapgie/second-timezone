@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "Removing a clock from the home screen keeps it in the app under Put away, settings and all. Tap it to place it again, or forget it to delete it."
+  ]
+}

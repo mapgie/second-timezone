@@ -15,11 +15,11 @@ class WidgetShapeTest {
             .timeTextDp
 
     @Test
-    fun `hands and Stacked are placed three cells by two`() {
+    fun `hands and Stacked are placed three cells square`() {
         listOf(ClockFace.MINIMAL, ClockFace.CLASSIC, ClockFace.BOLD, ClockFace.NUMERALS, ClockFace.CHRONOGRAPH, ClockFace.STACKED)
             .forEach { assertEquals(it.id, WidgetShape.STANDARD, it.shape) }
         assertEquals(3, WidgetShape.STANDARD.cellsWide)
-        assertEquals(2, WidgetShape.STANDARD.cellsHigh)
+        assertEquals(3, WidgetShape.STANDARD.cellsHigh)
     }
 
     @Test

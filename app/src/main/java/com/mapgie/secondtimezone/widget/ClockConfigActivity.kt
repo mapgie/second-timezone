@@ -41,6 +41,8 @@ class ClockConfigActivity : ComponentActivity() {
         setResult(RESULT_CANCELED)
 
         val placing = intent?.getBooleanExtra(EXTRA_NEW_CLOCK, false) == true
+        // A put-away clock being placed again.
+        val savedKey = if (placing) intent?.getStringExtra(EXTRA_SAVED_KEY) else null
         appWidgetId = intent?.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,
@@ -74,12 +76,12 @@ class ClockConfigActivity : ComponentActivity() {
         setContent {
             AppThemeHost(app = app, initialPrefs = initialPrefs) {
                 val vm: ClockConfigViewModel = viewModel(
-                    factory = ClockConfigViewModel.Factory(app.clockWidgetStore, appWidgetId, shape)
+                    factory = ClockConfigViewModel.Factory(app.clockWidgetStore, appWidgetId, shape, savedKey)
                 )
                 ClockConfigScreen(
                     viewModel = vm,
                     onCancel = { finish() },
-                    onSave = { if (placing) place(vm) else save(vm) },
+                    onSave = { if (placing) place(vm, savedKey) else save(vm) },
                     askRedrawOnOpen = intent?.getBooleanExtra(EXTRA_ASK_REDRAW, false) == true,
                     placing = placing,
                     placedWidthDp = widthDp,
@@ -99,11 +101,11 @@ class ClockConfigActivity : ComponentActivity() {
      * confirmation, so backing out of it returns here with the settings kept; it closes
      * when the launcher reports the clock placed.
      */
-    private fun place(vm: ClockConfigViewModel) {
+    private fun place(vm: ClockConfigViewModel, savedKey: String?) {
         val draft = vm.config.value ?: return
         val token = UUID.randomUUID().toString()
         placementToken = token
-        if (!ClockPlacement.request(this, draft, token)) {
+        if (!ClockPlacement.request(this, draft, token, savedKey)) {
             Toast.makeText(
                 this,
                 "This home screen can't add clocks from apps. Long-press it, pick Widgets, then Second Timezone.",
@@ -138,14 +140,20 @@ class ClockConfigActivity : ComponentActivity() {
         /** Set by the app's Add clock: set up a clock that isn't placed yet. */
         private const val EXTRA_NEW_CLOCK = "com.mapgie.secondtimezone.extra.NEW_CLOCK"
 
+        /** With [EXTRA_NEW_CLOCK]: start from this put-away clock, to place it again. */
+        private const val EXTRA_SAVED_KEY = "com.mapgie.secondtimezone.extra.SAVED_KEY"
+
         private const val STATE_PLACEMENT = "placement"
 
         /**
-         * Sets up a new clock in the app, then places it ([ClockPlacement]). Started from the
-         * app's own screen, so it opens in the app's task and closes back to the list.
+         * Sets up a new clock in the app, then places it ([ClockPlacement]); with [savedKey],
+         * a put-away clock, to place it again. Started from the app's own screen, so it opens
+         * in the app's task and closes back to the list.
          */
-        fun newClockIntent(context: Context): Intent =
-            Intent(context, ClockConfigActivity::class.java).putExtra(EXTRA_NEW_CLOCK, true)
+        fun newClockIntent(context: Context, savedKey: String? = null): Intent =
+            Intent(context, ClockConfigActivity::class.java)
+                .putExtra(EXTRA_NEW_CLOCK, true)
+                .putExtra(EXTRA_SAVED_KEY, savedKey)
 
         /**
          * Opens the settings for an existing widget; with [askRedraw], straight at the

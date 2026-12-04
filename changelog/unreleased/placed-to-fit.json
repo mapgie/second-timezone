@@ -6,6 +6,6 @@
     "Switching a placed clock to Digital, LCD or LED suggests dragging it wider when its digits would grow."
   ],
   "changed": [
-    "New clocks are placed bigger: three cells by two instead of two by two."
+    "New clocks are placed bigger: three cells square instead of two."
   ]
 }
