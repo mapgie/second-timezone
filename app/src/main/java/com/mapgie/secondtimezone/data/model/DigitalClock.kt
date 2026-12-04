@@ -237,7 +237,7 @@ fun digitalLayoutFor(
     extras = DigitalExtras(
         weekday = config.showsWeekday,
         date = config.date != DateDisplay.NONE,
-        indicator = config.shownIndicator != DayNightIndicator.NONE,
+        indicator = config.indicator != DayNightIndicator.NONE,
     ),
     faceLabel = config.labelOnFace,
     pill = config.shape == DialShape.CIRCLE,

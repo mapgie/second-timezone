@@ -85,6 +85,7 @@ import com.mapgie.secondtimezone.data.model.DigitalStyle
 import com.mapgie.secondtimezone.data.model.HourFormat
 import com.mapgie.secondtimezone.data.model.LabelFont
 import com.mapgie.secondtimezone.data.model.LabelPlacement
+import com.mapgie.secondtimezone.data.model.TimeInDigits
 import com.mapgie.secondtimezone.data.model.ZoneChoice
 import com.mapgie.secondtimezone.data.model.cityName
 import com.mapgie.secondtimezone.data.model.contrastRatio
@@ -315,25 +316,20 @@ fun ClockConfigScreen(
                 Hint("Sunday is shown in red.")
             }
 
-            // A digital face is digits already: the time in digits is for faces with hands.
-            SectionHeader(if (current.face.isDigital) "Day and night" else "At 6 o'clock")
+            SectionHeader("Day and night")
             ChipRow(
-                options = DayNightIndicator.entries.filter { !current.face.isDigital || !it.inDigits },
-                selected = current.shownIndicator,
+                options = DayNightIndicator.entries,
+                selected = current.indicator,
                 label = { it.label },
                 onPick = { indicator -> viewModel.update { it.copy(indicator = indicator) } },
             )
-            val sixHint = when (current.shownIndicator) {
-                DayNightIndicator.SUN_MOON ->
+            when {
+                current.indicator.followsDaylight -> Hint(
                     if (current.face.isDigital) "Beside the date. Day is 6:00 to 18:00 in $city."
-                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 in $city."
-                DayNightIndicator.OFFSET -> "Hours ahead of or behind your phone's time."
-                DayNightIndicator.TIME -> "The time in $city in digits, under the hands."
-                DayNightIndicator.PHONE_TIME ->
-                    "Your phone's time in digits, under the hands. It follows your phone when you travel."
-                DayNightIndicator.NONE -> null
+                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 in $city.",
+                )
+                current.indicator == DayNightIndicator.OFFSET -> Hint("Hours ahead of or behind your phone's time.")
             }
-            sixHint?.let { Hint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 SwitchRow(
                     label = "Fade to night colours",
@@ -346,6 +342,26 @@ fun ClockConfigScreen(
                         editingNight = if (on) true else null
                     },
                 )
+            }
+
+            // A digital face is digits already: this is for faces with hands.
+            if (!current.face.isDigital) {
+                SectionHeader("Time in digits")
+                ChipRow(
+                    options = TimeInDigits.entries,
+                    selected = current.timeInDigits,
+                    label = { it.label },
+                    onPick = { choice -> viewModel.update { it.copy(timeInDigits = choice) } },
+                )
+                val whose = when (current.timeInDigits) {
+                    TimeInDigits.CLOCK -> "The time in $city"
+                    TimeInDigits.PHONE -> "Your phone's time, wherever you are,"
+                    TimeInDigits.NONE -> null
+                }
+                if (whose != null) {
+                    val where = if (current.hasSubDial) "above the day and night dial" else "towards 6 o'clock"
+                    Hint("$whose in digits, $where. The hands sweep over it.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
             }
 
             SectionHeader("Background")

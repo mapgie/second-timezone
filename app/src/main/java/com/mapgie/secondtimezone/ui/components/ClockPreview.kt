@@ -80,9 +80,8 @@ import androidx.compose.foundation.layout.size
 import com.mapgie.secondtimezone.R
 import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
-import com.mapgie.secondtimezone.data.model.subDialFor
 import com.mapgie.secondtimezone.data.model.TimeWindow
-import com.mapgie.secondtimezone.data.model.timeWindowFor
+import com.mapgie.secondtimezone.data.model.sixOClockFor
 import com.mapgie.secondtimezone.data.model.timeWindowPatterns
 import com.mapgie.secondtimezone.widget.indicatorLook
 import com.mapgie.secondtimezone.widget.IndicatorLook
@@ -158,9 +157,7 @@ private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Bo
                 dateWindowFor(area, area, showLabel = false, fontScale = 1f, withWeekday = config.showsWeekday)
                     ?.let { DateWindowPreview(config, it) }
             }
-            if (config.hasTimeWindow) {
-                timeWindowFor(clockSize.value)?.let { TimeWindowPreview(config, it) }
-            }
+            sixOClockFor(config, clockSize.value).timeWindow?.let { TimeWindowPreview(config, it) }
             // The hands come last, so they sweep over the windows, as on the widget.
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -276,7 +273,7 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
         faceLabel.visibility = View.GONE
     }
 
-    val sub = if (config.hasSubDial) subDialFor(clockDp) else null
+    val sub = sixOClockFor(config, clockDp).subDial
     if (sub != null) {
         val look = indicatorLook(config, Instant.now())
         subBg.visibility = View.VISIBLE
@@ -461,7 +458,7 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
         }
         val beside = layout.arrangement == DigitalArrangement.SIDES
         val hasDate = config.date != DateDisplay.NONE
-        val hasIndicator = config.shownIndicator != DayNightIndicator.NONE
+        val hasIndicator = config.indicator != DayNightIndicator.NONE
         val look = if (hasIndicator) indicatorLook(config, nowInstant) else null
         val sunday = now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
         val weekdayColor = Color(if (sunday) sundayRed(config.faceColor) else config.markColor)

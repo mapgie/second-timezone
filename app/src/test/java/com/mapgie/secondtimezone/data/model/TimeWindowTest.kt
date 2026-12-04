@@ -12,62 +12,52 @@ import java.time.ZoneId
 class TimeWindowTest {
 
     private val tokyo = ClockConfig(zoneId = "Asia/Tokyo")
+    private val both = tokyo.copy(timeInDigits = TimeInDigits.PHONE, indicator = DayNightIndicator.SUN_MOON)
+
+    /** Window height on the dial: one line of text (about 1.17 em) and 1 unit above and below. */
+    private fun TimeWindow.heightDp() = textDp * 1.17f + 2f
 
     @Test
-    fun `digital time shows this clock's own time`() {
-        val c = tokyo.copy(indicator = DayNightIndicator.TIME)
+    fun `this clock's time in digits shows the clock's own time`() {
+        val c = tokyo.copy(timeInDigits = TimeInDigits.CLOCK)
         assertTrue(c.hasTimeWindow)
         assertEquals("Asia/Tokyo", c.timeWindowZoneId)
     }
 
     @Test
-    fun `phone's time follows the phone, wherever it is`() {
+    fun `the phone's time follows the phone, wherever it is`() {
         // No zone of its own: the TextClock takes the phone's, and changes with it.
-        val c = tokyo.copy(indicator = DayNightIndicator.PHONE_TIME)
+        val c = tokyo.copy(timeInDigits = TimeInDigits.PHONE)
         assertTrue(c.hasTimeWindow)
         assertNull(c.timeWindowZoneId)
     }
 
     @Test
-    fun `the time window takes the small dial's place`() {
-        val c = tokyo.copy(indicator = DayNightIndicator.TIME)
-        assertFalse(c.hasSubDial)
-        assertTrue(tokyo.copy(indicator = DayNightIndicator.SUN_MOON).hasSubDial)
-        assertFalse(tokyo.copy(indicator = DayNightIndicator.OFFSET).hasTimeWindow)
+    fun `the time in digits and day and night can both be on`() {
+        assertTrue(both.hasTimeWindow)
+        assertTrue(both.hasSubDial)
     }
 
     @Test
     fun `a digital face shows no time window, and keeps the choice for when the hands come back`() {
-        val digital = tokyo.copy(face = ClockFace.DIGITAL, indicator = DayNightIndicator.PHONE_TIME)
+        val digital = both.copy(face = ClockFace.DIGITAL)
         assertFalse(digital.hasTimeWindow)
-        assertFalse(digital.hasSubDial)
-        assertEquals(DayNightIndicator.NONE, digital.shownIndicator)
-        assertEquals(DayNightIndicator.PHONE_TIME, digital.indicator)
+        assertEquals(TimeInDigits.PHONE, digital.timeInDigits)
         assertTrue(digital.copy(face = ClockFace.CLASSIC).hasTimeWindow)
     }
 
     @Test
-    fun `a digital face still shows sun and moon or the time difference beside its date`() {
-        val digital = tokyo.copy(face = ClockFace.DIGITAL, indicator = DayNightIndicator.OFFSET)
-        assertEquals(DayNightIndicator.OFFSET, digital.shownIndicator)
-    }
-
-    @Test
     fun `a time window needs no refresh, since the launcher ticks it`() {
-        val clocks = listOf(
-            tokyo.copy(indicator = DayNightIndicator.TIME),
-            tokyo.copy(indicator = DayNightIndicator.PHONE_TIME),
-        )
+        val clocks = listOf(tokyo.copy(timeInDigits = TimeInDigits.CLOCK), tokyo.copy(timeInDigits = TimeInDigits.PHONE))
         assertNull(nextWidgetRefresh(clocks, ZoneId.of("Europe/London"), Instant.parse("2026-12-09T12:00:00Z")))
     }
 
     @Test
-    fun `the time window sits between the hands' pivot and the 6 o'clock markers, AM and PM included`() {
+    fun `on its own the time window sits between the hands' pivot and the 6 o'clock markers, AM and PM included`() {
         // On the 200-unit dial the generator draws, so dp are units.
-        val w = timeWindowFor(200f)!!
-        val height = w.textDp * 1.17f + 2f
-        val top = w.offsetDp - height / 2
-        val bottom = w.offsetDp + height / 2
+        val w = sixOClockFor(tokyo.copy(timeInDigits = TimeInDigits.CLOCK), 200f).timeWindow!!
+        val top = w.offsetDp - w.heightDp() / 2
+        val bottom = w.offsetDp + w.heightDp() / 2
         // "12:59 PM": four digits and a colon in a sans-serif, then a space and AM/PM
         // at about 1.75 em (wider than "AM" or "PM" in most languages).
         val sans = DigitalStyle.CLEAN
@@ -85,8 +75,38 @@ class TimeWindowTest {
     }
 
     @Test
-    fun `the time window shows on a two by two clock and hides on anything smaller`() {
+    fun `with day and night on too, the digits sit above the small dial with a gap between`() {
+        val six = sixOClockFor(both, 200f)
+        val w = six.timeWindow!!
+        val sub = six.subDial!!
+        val top = w.offsetDp - w.heightDp() / 2
+        val bottom = w.offsetDp + w.heightDp() / 2
+        // Clear of the hands' cap (8 units), level with the longest hour or minute tail (12).
+        assertTrue("top $top", top >= 12f)
+        assertTrue("gap ${sub.offsetDp - sub.diameterDp / 2 - bottom}", sub.offsetDp - sub.diameterDp / 2 - bottom >= 3f)
+        // The small dial stays where it was, clear of Bold's 6 o'clock index at 62.
+        assertEquals(subDialFor(200f)!!.offsetDp, sub.offsetDp, 0.01f)
+        assertTrue(sub.offsetDp + sub.diameterDp / 2 <= 60f)
+    }
+
+    @Test
+    fun `a clock too small for both shows the digits alone, in their usual place`() {
         // 2 by 2 cells on Android's reference grid, label below: a 118dp dial.
+        val twoByTwo = dialSizeFor(2 * 73f - 16f, 2 * 118f - 16f, showLabel = true, fontScale = 1f)
+        val six = sixOClockFor(both, twoByTwo)
+        assertNull(six.subDial)
+        assertEquals(timeWindowFor(twoByTwo), six.timeWindow)
+    }
+
+    @Test
+    fun `with the digits off the small dial keeps its own size and place`() {
+        val six = sixOClockFor(tokyo.copy(indicator = DayNightIndicator.OFFSET), 200f)
+        assertNull(six.timeWindow)
+        assertEquals(subDialFor(200f), six.subDial)
+    }
+
+    @Test
+    fun `the time window shows on a two by two clock and hides on anything smaller`() {
         val twoByTwo = dialSizeFor(2 * 73f - 16f, 2 * 118f - 16f, showLabel = true, fontScale = 1f)
         assertNotNull(timeWindowFor(twoByTwo))
         assertNull(timeWindowFor(100f))

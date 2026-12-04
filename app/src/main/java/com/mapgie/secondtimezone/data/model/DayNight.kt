@@ -71,11 +71,17 @@ data class SubDial(val offsetDp: Float, val diameterDp: Float, val iconDp: Float
 /** Sub-dial centre on the 200-unit dial, below the centre; diameter 28 units. */
 private const val SUBDIAL_RADIUS_UNITS = 46f
 private const val SUBDIAL_DIAMETER_UNITS = 28f
+/** A little smaller under the time window, to leave a gap between them ([sixOClockFor]). */
+private const val SUBDIAL_UNDER_DIGITS_UNITS = 26f
 private const val MIN_SUBDIAL_DP = 16f
 
-/** The sub-dial for an analogue dial of [dialDp], or null when too small to read. */
-fun subDialFor(dialDp: Float): SubDial? {
-    val diameter = dialDp * SUBDIAL_DIAMETER_UNITS / 200f
+/**
+ * The sub-dial for an analogue dial of [dialDp], or null when too small to read. Under the
+ * time window ([belowTimeWindow]) it keeps its centre and is a little smaller.
+ */
+fun subDialFor(dialDp: Float, belowTimeWindow: Boolean = false): SubDial? {
+    val units = if (belowTimeWindow) SUBDIAL_UNDER_DIGITS_UNITS else SUBDIAL_DIAMETER_UNITS
+    val diameter = dialDp * units / 200f
     if (diameter < MIN_SUBDIAL_DP) return null
     return SubDial(
         offsetDp = dialDp * SUBDIAL_RADIUS_UNITS / 200f,

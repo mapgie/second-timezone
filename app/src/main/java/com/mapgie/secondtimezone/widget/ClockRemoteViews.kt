@@ -23,8 +23,7 @@ import com.mapgie.secondtimezone.data.model.DigitalLayout
 import com.mapgie.secondtimezone.data.model.DigitalPatterns
 import com.mapgie.secondtimezone.data.model.SubDial
 import com.mapgie.secondtimezone.data.model.TimeWindow
-import com.mapgie.secondtimezone.data.model.subDialFor
-import com.mapgie.secondtimezone.data.model.timeWindowFor
+import com.mapgie.secondtimezone.data.model.sixOClockFor
 import com.mapgie.secondtimezone.data.model.timeWindowPatterns
 import com.mapgie.secondtimezone.data.model.FaceLabel
 import com.mapgie.secondtimezone.data.model.LabelFont
@@ -92,9 +91,9 @@ object ClockRemoteViews {
                 dateWindowFor(s.width, s.height, config.labelBelow, fontScale, config.showsWeekday)
             } else null
             val label = if (config.labelOnFace) faceLabelFor(dial) else null
-            val sub = if (config.hasSubDial) subDialFor(dial) else null
-            val time = if (config.hasTimeWindow) timeWindowFor(dial) else null
-            buildSized(context, appWidgetId, config, date, label, sub, time, now)
+            // The time in digits and the small dial, the digits above when both fit.
+            val six = sixOClockFor(config, dial)
+            buildSized(context, appWidgetId, config, date, label, six.subDial, six.timeWindow, now)
         }
     }
 
@@ -227,8 +226,9 @@ object ClockRemoteViews {
     }
 
     /**
-     * The time in digits towards 6 o'clock: this clock's time, or the phone's. TextClocks,
-     * so the launcher ticks them and the window needs no refresh.
+     * The time in digits towards 6 o'clock, above the small dial when both show: this
+     * clock's time, or the phone's. TextClocks, so the launcher ticks them and the window
+     * needs no refresh.
      */
     private fun applyTimeWindow(context: Context, views: RemoteViews, config: ClockConfig, window: TimeWindow?) {
         if (window == null) {
@@ -387,7 +387,7 @@ object ClockRemoteViews {
     ) {
         val beside = layout.arrangement == DigitalArrangement.SIDES
         val hasDate = config.date != DateDisplay.NONE
-        val hasIndicator = config.shownIndicator != DayNightIndicator.NONE
+        val hasIndicator = config.indicator != DayNightIndicator.NONE
         val look = if (hasIndicator) indicatorLook(config, now) else null
         val weekday = weekdayColor(config, now)
         fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
