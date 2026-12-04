@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The wide clock: Digital, LCD and LED (WidgetShape.WIDE), whose digits grow with the
+    width. Placed four cells by two, the full width of a four-column grid. Otherwise the
+    same as clock_widget_info.xml; WideClockWidgetProvider shares all its code.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.mapgie.secondtimezone.widget.ClockConfigActivity"
+    android:description="@string/widget_description_wide"
+    android:initialLayout="@layout/widget_digital_clean"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="70dp"
+    android:minResizeHeight="70dp"
+    android:previewLayout="@layout/widget_digital_clean"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

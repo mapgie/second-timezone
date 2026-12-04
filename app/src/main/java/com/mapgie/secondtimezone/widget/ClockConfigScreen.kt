@@ -85,6 +85,7 @@ import com.mapgie.secondtimezone.data.model.DigitalStyle
 import com.mapgie.secondtimezone.data.model.HourFormat
 import com.mapgie.secondtimezone.data.model.LabelFont
 import com.mapgie.secondtimezone.data.model.LabelPlacement
+import com.mapgie.secondtimezone.data.model.TimeInDigits
 import com.mapgie.secondtimezone.data.model.ZoneChoice
 import com.mapgie.secondtimezone.data.model.cityName
 import com.mapgie.secondtimezone.data.model.contrastRatio
@@ -96,6 +97,8 @@ import com.mapgie.secondtimezone.data.model.opacityPercent
 import com.mapgie.secondtimezone.data.model.regionName
 import com.mapgie.secondtimezone.data.model.relativeOffsetLabel
 import com.mapgie.secondtimezone.data.model.searchZones
+import com.mapgie.secondtimezone.data.model.shape
+import com.mapgie.secondtimezone.data.model.wantsWider
 import com.mapgie.secondtimezone.data.model.withOpacity
 import com.mapgie.secondtimezone.ui.components.ClockPreview
 import com.mapgie.secondtimezone.ui.screens.settings.SwitchRow
@@ -127,6 +130,11 @@ fun ClockConfigScreen(
     onSave: () -> Unit,
     /** Opened from a widget asking for leave to redraw: ask again here, with the reasons. */
     askRedrawOnOpen: Boolean = false,
+    /** A clock set up in the app, not placed yet: saving places it ([ClockPlacement]). */
+    placing: Boolean = false,
+    /** A placed clock's size on the home screen, held upright, or 0 when unknown. */
+    placedWidthDp: Float = 0f,
+    placedHeightDp: Float = 0f,
 ) {
     val config by viewModel.config.collectAsState()
     val isNew by viewModel.isNew.collectAsState()
@@ -192,7 +200,7 @@ fun ClockConfigScreen(
                         Icon(Icons.Filled.Close, contentDescription = "Cancel")
                     }
                 },
-                actions = { TextButton(onClick = onSave) { Text("Save") } },
+                actions = { TextButton(onClick = onSave) { Text(if (placing) "Place" else "Save") } },
             )
         },
     ) { innerPadding ->
@@ -257,6 +265,13 @@ fun ClockConfigScreen(
             if (current.redrawnEveryMinute) {
                 RedrawNotice(allowed = redrawAllowed, onAllow = { openRedrawSettings(context) })
             }
+            // Android won't let the app resize a placed clock, so say how.
+            if (wantsWider(current.face, placedWidthDp, placedHeightDp)) {
+                Hint(
+                    "These digits grow with the width. Drag the clock's corners on your home screen to make it wider.",
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
 
             if (current.face == ClockFace.DIGITAL) {
                 SectionHeader("Font")
@@ -269,7 +284,8 @@ fun ClockConfigScreen(
                 )
             }
 
-            if (current.face.isDigital) {
+            // The digital face, and the time in digits towards 6 o'clock on a face with hands.
+            if (current.face.isDigital || current.hasTimeWindow) {
                 SectionHeader("Time format")
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -326,6 +342,26 @@ fun ClockConfigScreen(
                         editingNight = if (on) true else null
                     },
                 )
+            }
+
+            // A digital face is digits already: this is for faces with hands.
+            if (!current.face.isDigital) {
+                SectionHeader("Time in digits")
+                ChipRow(
+                    options = TimeInDigits.entries,
+                    selected = current.timeInDigits,
+                    label = { it.label },
+                    onPick = { choice -> viewModel.update { it.copy(timeInDigits = choice) } },
+                )
+                val whose = when (current.timeInDigits) {
+                    TimeInDigits.CLOCK -> "The time in $city"
+                    TimeInDigits.PHONE -> "Your phone's time, wherever you are,"
+                    TimeInDigits.NONE -> null
+                }
+                if (whose != null) {
+                    val where = if (current.hasSubDial) "above the day and night dial" else "towards 6 o'clock"
+                    Hint("$whose in digits, $where. The hands sweep over it.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                }
             }
 
             SectionHeader("Background")
@@ -436,7 +472,23 @@ fun ClockConfigScreen(
                     .padding(horizontal = 16.dp)
                     .height(48.dp),
             ) {
-                Text(if (isNew) "Add clock" else "Save changes")
+                Text(
+                    when {
+                        placing -> "Place on home screen"
+                        isNew -> "Add clock"
+                        else -> "Save changes"
+                    },
+                )
+            }
+            if (placing) {
+                val shape = current.face.shape
+                Hint(
+                    "Placed ${shape.cellsWide} × ${shape.cellsHigh}, a size that suits this face. " +
+                        "Drag its corners to resize it.",
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -539,12 +591,12 @@ private fun <T> ChipRow(
 
 /** A line of explanation under a setting. */
 @Composable
-private fun Hint(text: String) {
+private fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 2.dp),
     )
 }
 

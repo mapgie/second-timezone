@@ -4,6 +4,8 @@
 
     <string name="widget_name">Timezone clock</string>
     <string name="widget_description">An analogue or digital clock for any timezone, with your choice of face and colours.</string>
+    <string name="widget_name_wide">Wide timezone clock</string>
+    <string name="widget_description_wide">A digital clock for any timezone, across the width of your home screen.</string>
     <string name="widget_content_description">Clock showing the time in %1$s</string>
     <string name="widget_placeholder_label">Clock</string>
     <string name="widget_setup">Tap to choose a timezone</string>

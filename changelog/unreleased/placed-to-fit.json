@@ -1,0 +1,11 @@
+{
+  "bump": "minor",
+  "added": [
+    "Add clock in the app now opens the clock's settings first, then places it at a size that suits its face: four cells across for Digital, LCD and LED, three for the others. The home screen's confirmation shows the clock as you set it up.",
+    "Wide timezone clock in the home screen's widget list: four cells across, starting on the Digital face.",
+    "Switching a placed clock to Digital, LCD or LED suggests dragging it wider when its digits would grow."
+  ],
+  "changed": [
+    "New clocks are placed bigger: three cells square instead of two."
+  ]
+}

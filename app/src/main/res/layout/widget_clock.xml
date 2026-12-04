@@ -164,6 +164,47 @@
                 android:visibility="gone" />
         </FrameLayout>
 
+        <!-- The time in digits towards 6 o'clock, when chosen: this clock's time or the
+             phone's. It takes the sub-dial's place. ClockRemoteViews sets its timezone and
+             format, sizes it and moves it down from the centre per widget size
+             (TimeWindow.kt). Under the AnalogClock, like the date window, so the hands
+             sweep over it. The launcher ticks it. -->
+        <LinearLayout
+            android:id="@+id/time_window"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/clock_date_window"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:orientation="horizontal"
+            android:paddingTop="1dp"
+            android:paddingBottom="1dp"
+            android:visibility="gone">
+
+            <TextClock
+                android:id="@+id/window_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="h:mm"
+                android:format24Hour="HH:mm"
+                android:includeFontPadding="false"
+                android:textColor="@color/clock_preview_marks"
+                android:textSize="10sp" />
+
+            <TextClock
+                android:id="@+id/window_ampm"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:format12Hour="a"
+                android:format24Hour=""
+                android:includeFontPadding="false"
+                android:textColor="@color/clock_preview_marks"
+                android:textSize="7sp" />
+        </LinearLayout>
+
         <!-- The date window, when the clock shows a date: the day of the month, and with
              "Day and date" the weekday before it, both in the clock's timezone.
              ClockRemoteViews shows it and places it on the 3 o'clock radius per size.
