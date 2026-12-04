@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -124,6 +125,8 @@ fun ClockConfigScreen(
     viewModel: ClockConfigViewModel,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    /** Opened from a widget asking for leave to redraw: ask again here, with the reasons. */
+    askRedrawOnOpen: Boolean = false,
 ) {
     val config by viewModel.config.collectAsState()
     val isNew by viewModel.isNew.collectAsState()
@@ -135,6 +138,7 @@ fun ClockConfigScreen(
     // LCD and LED need the app to redraw them each minute, which needs the user's leave.
     val redrawAllowed = rememberRedrawAllowed()
     var askingRedraw by rememberSaveable { mutableStateOf(false) }
+    var askedOnOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     BackHandler(enabled = pickingZone) { pickingZone = false }
@@ -148,6 +152,13 @@ fun ClockConfigScreen(
     val night = current.fadeToNight && (editingNight ?: !isDaytime(current.zoneId, Instant.now()))
     val previewDaylight = if (current.fadeToNight) (if (night) 0f else 1f) else null
     val city = cityName(current.zoneId)
+
+    LaunchedEffect(current.redrawnEveryMinute) {
+        if (askRedrawOnOpen && !askedOnOpen && current.redrawnEveryMinute && !redrawAllowed) {
+            askedOnOpen = true
+            askingRedraw = true
+        }
+    }
 
     if (askingRedraw) {
         RedrawDialog(

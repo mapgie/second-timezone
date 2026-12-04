@@ -3,10 +3,10 @@ package com.mapgie.secondtimezone.data.model
 /**
  * Where the date window goes on an analogue face with a date ([ClockConfig.hasDateWindow]), in dp.
  *
- * The window is a live TextClock laid over the AnalogClock, so it has to be placed
- * by arithmetic: the dial is a square as big as the clock area allows (never more
- * than the drawables' intrinsic size), centred in it, and the window sits on the
- * 3 o'clock radius. These constants mirror res/layout/widget_clock*.xml and
+ * The window is a live TextClock under the AnalogClock (the hands sweep over it, and the
+ * dated dial leaves its spot clear), so it has to be placed by arithmetic: the dial is a
+ * square as big as the clock area allows (never more than the drawables' intrinsic size),
+ * centred in it, and the window sits on the 3 o'clock radius. These constants mirror res/layout/widget_clock*.xml and
  * tools/generate_clock_faces.py; change them together.
  */
 data class DateWindow(

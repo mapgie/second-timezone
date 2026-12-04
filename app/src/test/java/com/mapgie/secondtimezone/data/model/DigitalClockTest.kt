@@ -348,4 +348,33 @@ class DigitalClockTest {
             assertEquals(id, 0, turn.second)
         }
     }
+
+    @Test
+    fun `an LCD or LED clock waiting for alarms keeps the line under it for the prompt`() {
+        listOf(
+            ClockConfig(zoneId = "UTC", face = ClockFace.LCD, showLabel = false),
+            ClockConfig(zoneId = "UTC", face = ClockFace.LED, labelPlacement = LabelPlacement.ON_FACE),
+        ).forEach { c ->
+            val asking = c.askingForRedraw()
+            assertTrue(asking.labelBelow)
+            assertFalse(asking.labelOnFace)
+            assertEquals(ClockFace.DIGITAL, asking.face)
+        }
+    }
+
+    @Test
+    fun `on a short widget the prompt takes room under the clock, so the digits shrink to make it`() {
+        val lcd = ClockConfig(zoneId = "UTC", face = ClockFace.LCD, showLabel = false, date = DateDisplay.NONE)
+        val plain = digitalLayoutFor(lcd.withoutRedraw(), 300f, 90f, 1f, false)
+        val asking = digitalLayoutFor(lcd.askingForRedraw(), 300f, 90f, 1f, false)
+        assertTrue(asking.timeTextDp < plain.timeTextDp)
+    }
+
+    @Test
+    fun `a clock that needs no alarms is never asked about them`() {
+        ClockFace.entries.filter { it != ClockFace.LCD && it != ClockFace.LED }.forEach { face ->
+            val c = ClockConfig(zoneId = "UTC", face = face, showLabel = false)
+            assertEquals(c, c.askingForRedraw())
+        }
+    }
 }

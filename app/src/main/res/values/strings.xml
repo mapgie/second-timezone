@@ -7,5 +7,8 @@
     <string name="widget_content_description">Clock showing the time in %1$s</string>
     <string name="widget_placeholder_label">Clock</string>
     <string name="widget_setup">Tap to choose a timezone</string>
+    <!-- Under an LCD or LED clock while the app may not redraw it (ClockConfig.askingForRedraw). -->
+    <string name="widget_redraw_prompt">Tap to allow alarms</string>
+    <string name="widget_redraw_prompt_description">Its LCD or LED digits need Alarms and reminders turned on. Opens the clock\'s settings.</string>
     <string name="widget_label_separator">" · "</string>
 </resources>

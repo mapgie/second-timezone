@@ -91,6 +91,16 @@ data class ClockConfig(
             copy(face = ClockFace.DIGITAL, digitalStyle = DigitalStyle.CLEAN, showSeconds = false)
         } else this
 
+    /**
+     * An LCD or LED clock the app may not redraw, as the widget shows it: in the phone's
+     * font ([withoutRedraw]), with the line under the clock asking for leave in place of the
+     * label, so there is room for it whatever the label setting. This is how those clocks
+     * look after an update that brought the redraw, until the user allows it: Android 14
+     * and later deny a newly added exact-alarm permission. Any other clock is unchanged.
+     */
+    fun askingForRedraw(): ClockConfig =
+        if (redrawnEveryMinute) withoutRedraw().copy(showLabel = true, labelPlacement = LabelPlacement.BELOW) else this
+
     fun withPalette(palette: ClockPalette): ClockConfig = copy(
         faceColor   = palette.face,
         markColor   = palette.marks,
