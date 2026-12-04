@@ -173,6 +173,9 @@ Each of the dial, hour, minute and second drawables is drawn centred on the view
 **A widget update with the same layout id is re-applied, not re-inflated**
 When `updateAppWidget` gets RemoteViews with the layout id the host already shows, the host replays the actions onto the existing views. Anything an earlier update set and the new one does not touch stays. Turning a second hand off by simply not setting it leaves the old hand ticking. Either set every property on every update, or give mutually exclusive states different layout files so the host inflates fresh (`widget_clock` and `widget_clock_seconds`).
 
+**A TextClock with no timezone follows the phone's, trip included**
+For "the phone's time" in a widget, set the TextClock's zone to null (`setString(id, "setTimeZone", null)`) rather than the phone's zone at build time. With no zone it uses the default and listens for the phone's timezone changing, so it is right the moment the plane lands, with no rebuild. Set the null on every update all the same: the host re-applies actions to the existing view (above), which may still hold a zone from the clock's own-time setting.
+
 **An exported configure activity must check the widget id is yours**
 The APPWIDGET_CONFIGURE activity has to be exported so the launcher can start it, which means any app can start it with any id. Check `AppWidgetManager.getAppWidgetInfo(id)?.provider` is your provider before reading or writing anything, and call `setResult(RESULT_CANCELED)` first thing so backing out of first-time setup removes the half-placed widget.
 

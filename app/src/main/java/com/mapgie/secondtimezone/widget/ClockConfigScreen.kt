@@ -283,7 +283,8 @@ fun ClockConfigScreen(
                 )
             }
 
-            if (current.face.isDigital) {
+            // The digital face, and the time in digits towards 6 o'clock on a face with hands.
+            if (current.face.isDigital || current.hasTimeWindow) {
                 SectionHeader("Time format")
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -314,20 +315,25 @@ fun ClockConfigScreen(
                 Hint("Sunday is shown in red.")
             }
 
-            SectionHeader("Day and night")
+            // A digital face is digits already: the time in digits is for faces with hands.
+            SectionHeader(if (current.face.isDigital) "Day and night" else "At 6 o'clock")
             ChipRow(
-                options = DayNightIndicator.entries,
-                selected = current.indicator,
+                options = DayNightIndicator.entries.filter { !current.face.isDigital || !it.inDigits },
+                selected = current.shownIndicator,
                 label = { it.label },
                 onPick = { indicator -> viewModel.update { it.copy(indicator = indicator) } },
             )
-            when {
-                current.indicator.followsDaylight -> Hint(
+            val sixHint = when (current.shownIndicator) {
+                DayNightIndicator.SUN_MOON ->
                     if (current.face.isDigital) "Beside the date. Day is 6:00 to 18:00 in $city."
-                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 in $city.",
-                )
-                current.indicator == DayNightIndicator.OFFSET -> Hint("Hours ahead of or behind your phone's time.")
+                    else "A small dial towards 6 o'clock. Day is 6:00 to 18:00 in $city."
+                DayNightIndicator.OFFSET -> "Hours ahead of or behind your phone's time."
+                DayNightIndicator.TIME -> "The time in $city in digits, under the hands."
+                DayNightIndicator.PHONE_TIME ->
+                    "Your phone's time in digits, under the hands. It follows your phone when you travel."
+                DayNightIndicator.NONE -> null
             }
+            sixHint?.let { Hint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
             Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 SwitchRow(
                     label = "Fade to night colours",

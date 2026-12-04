@@ -1,0 +1,6 @@
+{
+  "bump": "minor",
+  "added": [
+    "Clocks with hands can show the time in digits towards 6 o'clock: the clock's own time, or your phone's, which follows you when you travel. Pick it under At 6 o'clock."
+  ]
+}

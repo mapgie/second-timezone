@@ -242,9 +242,17 @@ class ClockConfigTest {
     }
 
     @Test
+    fun `the time in digits towards 6 o'clock survives storage`() {
+        for (choice in listOf(DayNightIndicator.TIME, DayNightIndicator.PHONE_TIME)) {
+            val c = ClockConfig(zoneId = "Asia/Tokyo", indicator = choice)
+            assertEquals(choice, ClockConfig.decode(c.encode())!!.indicator)
+        }
+    }
+
+    @Test
     fun `date, indicator and style ids are stable for storage`() {
         assertEquals(listOf("none", "date", "daydate"), DateDisplay.entries.map { it.id })
-        assertEquals(listOf("none", "sunmoon", "offset"), DayNightIndicator.entries.map { it.id })
+        assertEquals(listOf("none", "sunmoon", "offset", "time", "phonetime"), DayNightIndicator.entries.map { it.id })
         assertEquals(
             listOf("clean", "thin", "bold", "condensed", "serif", "mono", "stacked", "lcd", "led"),
             DigitalStyle.entries.map { it.id },

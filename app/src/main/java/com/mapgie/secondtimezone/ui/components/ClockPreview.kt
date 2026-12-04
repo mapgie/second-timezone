@@ -81,6 +81,9 @@ import com.mapgie.secondtimezone.R
 import com.mapgie.secondtimezone.data.model.DateDisplay
 import com.mapgie.secondtimezone.data.model.DayNightIndicator
 import com.mapgie.secondtimezone.data.model.subDialFor
+import com.mapgie.secondtimezone.data.model.TimeWindow
+import com.mapgie.secondtimezone.data.model.timeWindowFor
+import com.mapgie.secondtimezone.data.model.timeWindowPatterns
 import com.mapgie.secondtimezone.widget.indicatorLook
 import com.mapgie.secondtimezone.widget.IndicatorLook
 import com.mapgie.secondtimezone.data.model.DigitalArrangement
@@ -93,8 +96,8 @@ import java.time.Instant
 
 /**
  * A live preview of a clock widget: the same platform AnalogClock, drawables and tints
- * the launcher shows, with the label, date window and day/night sub-dial placed by the
- * same arithmetic, plus the label pill. Ticks on its own. The digital face is drawn
+ * the launcher shows, with the label, date window, day/night sub-dial and time window
+ * placed by the same arithmetic, plus the label pill. Ticks on its own. The digital face is drawn
  * with Compose text at the sizes the widget would use.
  *
  * A clock that fades to its night colours shows the colours of the moment there, or those
@@ -155,7 +158,10 @@ private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Bo
                 dateWindowFor(area, area, showLabel = false, fontScale = 1f, withWeekday = config.showsWeekday)
                     ?.let { DateWindowPreview(config, it) }
             }
-            // The hands come last, so they sweep over the date window, as on the widget.
+            if (config.hasTimeWindow) {
+                timeWindowFor(clockSize.value)?.let { TimeWindowPreview(config, it) }
+            }
+            // The hands come last, so they sweep over the windows, as on the widget.
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context -> AnalogClock(context) },
@@ -190,8 +196,8 @@ private fun ShownClock(config: ClockConfig, modifier: Modifier, showLabelRow: Bo
     }
 }
 
-// Children of the preview frame, bottom to top, as in widget_clock.xml. The date window
-// and the AnalogClock follow it as views of their own, in that order.
+// Children of the preview frame, bottom to top, as in widget_clock.xml. The date window,
+// the time window and the AnalogClock follow it as views of their own, in that order.
 private const val BG = 0
 private const val FACE_LABEL = 1
 private const val SUB_BG = 2
@@ -270,7 +276,7 @@ private fun updateFrame(frame: FrameLayout, config: ClockConfig, clockDp: Float)
         faceLabel.visibility = View.GONE
     }
 
-    val sub = if (face != null && config.indicator != DayNightIndicator.NONE) subDialFor(clockDp) else null
+    val sub = if (config.hasSubDial) subDialFor(clockDp) else null
     if (sub != null) {
         val look = indicatorLook(config, Instant.now())
         subBg.visibility = View.VISIBLE
@@ -361,6 +367,48 @@ private fun DateWindowPreview(config: ClockConfig, window: DateWindow) {
     }
 }
 
+/** The time in digits towards 6 o'clock, as the widget's TextClocks show it. */
+@Composable
+private fun TimeWindowPreview(config: ClockConfig, window: TimeWindow) {
+    val zone = config.timeWindowZoneId
+    // Ticks on the minute, like the widget's TextClock. No zone: the phone's own.
+    val now by produceState(Calendar.getInstance(), zone) {
+        while (true) {
+            value = if (zone != null) Calendar.getInstance(TimeZone.getTimeZone(zone)) else Calendar.getInstance()
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+        }
+    }
+    val twelveHour = config.hourFormat.isTwelveHour(DateFormat.is24HourFormat(LocalContext.current))
+    val patterns = timeWindowPatterns(config.hourFormat)
+    val time = DateFormat.format(if (twelveHour) patterns.time12 else patterns.time24, now).toString()
+    val ampm = DateFormat.format(if (twelveHour) patterns.ampm12 else patterns.ampm24, now).toString()
+    val density = LocalDensity.current
+    fun size(dp: Float) = with(density) { dp.dp.toSp() }
+    Row(
+        modifier = Modifier
+            .offset(y = window.offsetDp.dp)
+            .border(1.dp, Color(config.markColor), RoundedCornerShape(2.dp))
+            .padding(horizontal = window.sidePaddingDp.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = time,
+            color = Color(config.markColor),
+            fontSize = size(window.textDp),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.alignByBaseline(),
+        )
+        if (ampm.isNotEmpty()) {
+            Text(
+                text = ampm,
+                color = Color(config.markColor),
+                fontSize = size(window.ampmTextDp),
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+    }
+}
+
 @Composable
 private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHour: Boolean) {
     // Ticks on the second, like the widget's TextClocks.
@@ -413,7 +461,7 @@ private fun DigitalPreview(config: ClockConfig, layout: DigitalLayout, twelveHou
         }
         val beside = layout.arrangement == DigitalArrangement.SIDES
         val hasDate = config.date != DateDisplay.NONE
-        val hasIndicator = config.indicator != DayNightIndicator.NONE
+        val hasIndicator = config.shownIndicator != DayNightIndicator.NONE
         val look = if (hasIndicator) indicatorLook(config, nowInstant) else null
         val sunday = now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
         val weekdayColor = Color(if (sunday) sundayRed(config.faceColor) else config.markColor)

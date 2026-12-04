@@ -58,6 +58,23 @@ data class ClockConfig(
     /** An analogue face with a date window at 3 o'clock. */
     val hasDateWindow: Boolean get() = !face.isDigital && date != DateDisplay.NONE
 
+    /**
+     * What the clock shows towards 6 o'clock, or beside a digital face's date. The time in
+     * digits is for hands only (a digital face is digits already), so a digital face shows
+     * nothing there; the choice is kept for when the hands come back.
+     */
+    val shownIndicator: DayNightIndicator
+        get() = if (face.isDigital && indicator.inDigits) DayNightIndicator.NONE else indicator
+
+    /** An analogue face with the small dial towards 6 o'clock: sun and moon, or the time difference. */
+    val hasSubDial: Boolean get() = !face.isDigital && indicator != DayNightIndicator.NONE && !indicator.inDigits
+
+    /** An analogue face with the time in digits towards 6 o'clock, in place of the small dial. */
+    val hasTimeWindow: Boolean get() = !face.isDigital && indicator.inDigits
+
+    /** The timezone the time window shows, or null for the phone's own, which follows it on a trip. */
+    val timeWindowZoneId: String? get() = if (indicator == DayNightIndicator.PHONE_TIME) null else zoneId
+
     /** The weekday shows on the face or in the date line (red on Sundays). */
     val showsWeekday: Boolean get() = date == DateDisplay.DAY_DATE
 
@@ -322,15 +339,25 @@ enum class DateDisplay(val id: String, val label: String) {
 
 /**
  * A mark beside the date or on a small dial: whether it is day or night there (see
- * [isDaytime]), or the time difference. The fade to night colours is a separate setting.
+ * [isDaytime]), or the time difference. On an analogue face it can be the time in digits
+ * instead ([inDigits]). The fade to night colours is a separate setting.
  */
 enum class DayNightIndicator(val id: String, val label: String) {
     NONE("none", "Off"),
     SUN_MOON("sunmoon", "Sun and moon"),
-    OFFSET("offset", "Time difference");
+    OFFSET("offset", "Time difference"),
+
+    /** This clock's time in digits, in a window towards 6 o'clock. Analogue faces only. */
+    TIME("time", "Digital time"),
+
+    /** The phone's own time in digits, in a window towards 6 o'clock. Analogue faces only. */
+    PHONE_TIME("phonetime", "Phone's time");
 
     /** Changes at 6:00 and 18:00 there. */
     val followsDaylight: Boolean get() = this == SUN_MOON
+
+    /** The time in digits ([TimeWindow]): a live TextClock, which the launcher ticks. */
+    val inDigits: Boolean get() = this == TIME || this == PHONE_TIME
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
