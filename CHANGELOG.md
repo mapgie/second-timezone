@@ -17,6 +17,15 @@ Rules:
 - Released versions are immutable: never re-tag, never amend, never delete an entry
 
 ---
+## [0.10.2-beta.1] - 2026-12-05
+
+### Changed
+- Add clock is in the bottom bar, so it no longer covers the put-away clocks.
+
+### Fixed
+- A clock listed in the app but not on the home screen can be put away from its menu.
+
+---
 ## [0.10.1-beta.1] - 2026-12-04
 
 ### Fixed

@@ -1,5 +1,0 @@
-{
-  "bump": "patch",
-  "changed": ["Add clock is in the bottom bar, so it no longer covers the put-away clocks."],
-  "fixed": ["A clock listed in the app but not on the home screen can be put away from its menu."]
-}
