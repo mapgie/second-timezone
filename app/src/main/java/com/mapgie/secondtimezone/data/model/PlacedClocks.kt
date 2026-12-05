@@ -13,10 +13,16 @@ data class PlacedClock(
 /**
  * The clocks to list: every widget the launcher reports, west to east by the clock's
  * offset at [at], then by label. Widgets with no settings go last, oldest first.
- * Stored settings for widgets no longer on the home screen are left out.
+ * Stored settings for widgets no longer on the home screen are left out, and so are
+ * widgets taken off the board ([hidden]): ids a launcher reports though nothing shows them.
  */
-fun placedClocks(placedIds: Collection<Int>, configs: Map<Int, ClockConfig>, at: Instant): List<PlacedClock> {
-    val (configured, unset) = placedIds.distinct().partition { configs[it] != null }
+fun placedClocks(
+    placedIds: Collection<Int>,
+    configs: Map<Int, ClockConfig>,
+    at: Instant,
+    hidden: Set<Int> = emptySet(),
+): List<PlacedClock> {
+    val (configured, unset) = placedIds.distinct().filterNot { it in hidden }.partition { configs[it] != null }
     val sorted = configured
         .map { PlacedClock(it, configs.getValue(it)) }
         .sortedWith(

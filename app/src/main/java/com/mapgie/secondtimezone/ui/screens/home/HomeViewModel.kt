@@ -1,5 +1,6 @@
 package com.mapgie.secondtimezone.ui.screens.home
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -9,6 +10,7 @@ import com.mapgie.secondtimezone.data.model.SavedClock
 import com.mapgie.secondtimezone.data.model.placedClocks
 import com.mapgie.secondtimezone.widget.ClockWidgetProvider
 import com.mapgie.secondtimezone.widget.ClockWidgetStore
+import com.mapgie.secondtimezone.widget.WidgetRefresh
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +29,9 @@ class HomeViewModel(
 
     /** Null until the first read completes, so the empty state does not flash. */
     val clocks: StateFlow<List<PlacedClock>?> =
-        combine(placedIds, store.all) { ids, configs -> placedClocks(ids, configs, Instant.now()) }
+        combine(placedIds, store.all, store.hidden) { ids, configs, hidden ->
+            placedClocks(ids, configs, Instant.now(), hidden)
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Clocks put away when their widgets were removed, ready to be placed again. */
@@ -37,6 +41,19 @@ class HomeViewModel(
     /** Deletes a put-away clock's settings for good. */
     fun forget(savedKey: String) {
         viewModelScope.launch { store.forget(savedKey) }
+    }
+
+    /**
+     * Takes a clock off the board and puts it away, for a widget Android lists that isn't
+     * on the home screen ([ClockWidgetStore.putAwayFromBoard]). Redrawn, in case it is
+     * there after all: it then asks to be set up.
+     */
+    fun putAway(appWidgetId: Int) {
+        viewModelScope.launch {
+            store.putAwayFromBoard(appWidgetId)
+            ClockWidgetProvider.render(appContext, AppWidgetManager.getInstance(appContext), store, appWidgetId)
+            WidgetRefresh.schedule(appContext, store)
+        }
     }
 
     fun refresh() {
